@@ -99,6 +99,15 @@ stet eval status --out .stet/eval-output --json
 stet eval report --out .stet/eval-output --json
 ```
 
+Before a large cohort, `stet eval prebuild --dataset <dataset> [--out <dir>]
+[--workers N] [--harbor-arg "<arg>"]...` builds every task environment once
+through the same environment-build path `stet eval run` uses, with no agent and
+no model spend. It writes `prebuild.v1.json` under `--out` (default
+`<dataset>/prebuild`) with a per-task built/failed row and exits non-zero if any
+task fails, so a broken environment shows up before it burns cells. Pass the
+same `--harbor-arg` values you intend to run with; reuse on the following run is
+Harbor's own content-hash image naming, not a Stet-side skip.
+
 `stet eval run` keeps task selection canonical and sorted, while harness
 dispatch is shuffled by default with a generated seed recorded in
 `manifest.json`. Use `--task-order-seed <seed>`, or suite manifest
@@ -112,7 +121,22 @@ For Docker-free local verifier execution, pass
 `--harbor-backend worktree` and optionally use `--worktree-keep`,
 `--worktree-allow-pre-install`, `--worktree-install=false`, and
 `--worktree-concurrency N` (`0` uses the default; the worktree path requires
-`--repo`). Docker remains the default backend.
+`--repo`). That flag is the operation-wide cell slot pool shared across
+treatment arms, not a per-arm cap. Harbor `--model-workers` still defaults to
+1; when the slot budget is greater than 1, Stet raises it so both arms can
+run at once, then clamps to the live arm count. Finished worktree cells start
+`stet eval agent` while other cells are still generating; synthesis and
+qualified grading still wait for the full receipt set. Base and gold
+verifier receipts are consumer-shaped package authority computed once per
+immutable task-package identity (source/base, gold+test patches, typed argv,
+sealed module cache, network posture, verifier schema, runner backend, and
+Harbor pin for docker) and stored with the dataset as `verifier_result.v1.json`.
+Later arms and later comparison `--out` roots reuse that corpus authority and
+run candidate only; identity drift requalifies. Docker/Harbor uses the same
+receipt layout, namespaced under `consumer-reference/docker` with
+`reference-docker` eval-out mirrors. Only durable gold-pass and expected-fail
+base receipts are stored; infrastructure retries stay live. Candidate receipts
+stay per arm. Docker remains the default backend.
 
 For Docker Desktop hosts, do not raise all concurrency knobs together. Use:
 
@@ -123,6 +147,29 @@ stet eval run ... --model-workers 1 --harbor-concurrency 4 --workers 5 --command
 for a Codex-heavy first full run after cleanup. For Claude Code, prefer
 `--harbor-concurrency 2`, especially for compare/rules flows. If increasing
 throughput, change one axis at a time and monitor Docker.
+
+`--workers` is an alias: it sizes the validation pool and the custom-grader
+pool together. Size them independently with `--validate-workers` and
+`--grader-workers`; either one overrides `--workers` for its own pool while the
+other keeps the alias value. `--harness-concurrency` is the backend-agnostic
+cell slot budget and overrides `--harbor-concurrency` / `--worktree-concurrency`
+when set. On a remote Harbor env (`--harbor-arg "--env daytona"`) the slot
+budget defaults to 16 rather than the local Docker 4, arms overlap two at a
+time by default, and each arm keeps the full requested cell width instead of
+dividing it.
+
+`--disk-floor-mb` (default `6144`) aborts the run when free space on the output
+root's filesystem reaches that many MiB, or is projected to within one 8s poll
+at the observed burn rate. The abort is recorded as infrastructure, not as model
+failures: `run_aborted_infra.v1.json` under the run root carries the
+`infra_disk_exhaustion` class plus the floor, low-water free space, and whether a
+Time Machine backup was running. The run root stays resumable — free space and
+re-run the same command. `--disk-floor-mb 0` (or `STET_DISK_FLOOR_MB=off`)
+disables the guard. `--disk-floor-mb 0` wins outright: an ambient
+`STET_DISK_FLOOR_MB` never re-arms a guard turned off on the command line.
+Otherwise `STET_DISK_FLOOR_MB` overrides the flag floor host-wide. Every
+override or discarded value is logged on stderr, as is the volume actually
+being protected.
 
 Machine-readable default:
 - Use `stet eval status --json` for health, liveness, and smoke/full lineage.
@@ -230,7 +277,12 @@ flags override suite values for a temporary launch.
   `.stet/harbor.Dockerfile` referenced by `.stet/stet.harness.yaml`, then
   `stet init` when repo config is missing, then `stet suite discover` +
   `stet suite build`, not a full `stet eval run`.
-- `stet eval smoke` is the canonical quick first-run wrapper.
+- `stet eval smoke` is the canonical quick first-run wrapper. It gates the trial
+  behind a contract probe that checks, in under two minutes, that the sandbox
+  starts on the configured backend, the agent's provider endpoint is reachable
+  from inside it, and the grader runtime answers. Use `--probe` to run only the
+  probe (`--json` emits `stet.eval_smoke_probe.v1` with a typed reason and next
+  action per step), and `--skip-probe` to run the trial without the gate.
 - `stet eval run` is the canonical public home for multi-model H2H execution.
 - `stet eval run` accepts repeatable `--grader <id|bundle|rubric.yaml>` with
   the same explicit-wins-merge semantics as `stet eval compare` and
@@ -250,6 +302,12 @@ flags override suite values for a temporary launch.
   recovery. Restore evaluator access, then resume to regrade only those cells;
   it does not rerun the coding model. Unknown/schema/config grader errors still
   fail the run.
+- Read the parked cause before repairing it. Auth is classified from the
+  evaluator's own message text, not from its output's field names, so a Claude
+  grader that exits non-zero after exhausting structured-output retries parks as
+  a retryable grader failure and resume simply retries it — no credential work.
+  Only a cell whose evaluator actually reported an auth, login, usage-limit, or
+  quota failure parks as `evaluator_auth`.
 - To compare reasoning levels, keep the model fixed and use first-class
   reasoning arms: `stet eval run --dataset <dataset> --model <model> --reasoning-efforts max,xhigh,high,low --out <out>`.
   Add `--pinned-task-source` and `--pinned-dataset-key` when reusing prior Stet
@@ -296,6 +354,36 @@ flags override suite values for a temporary launch.
   digests remain unchanged. Only one repair process may own a run root. Use
   `stet eval status --out <root>` to see current repair activity and the exact
   safe resume command after an interruption.
+  When Factory seals a verifier-only successor for the same corpus, use
+  `--managed-verifier-authority-successor <dataset>` on the same run root. This
+  full arm-by-task mode checksums the authority handoff before mutation,
+  preserves the original operation ID/start/deadline, and runs no model or
+  grader. It may retain an existing zero-byte patch only as explicit no-solve
+  evidence; the successor receipt does not itself authorize a quality outcome.
+  If those verifier subprocesses finished but canonical stitch publication
+  failed, continue from that exact retained scratch with
+  `--managed-verifier-successor-scratch <path>`. This derives only the missing
+  canonical cells, executes no verifier or AI call, and writes a checksummed
+  zero-execution recovery receipt; do not use it with task, model, test, or
+  grader overrides.
+  After artifact recovery, use
+  `--managed-verifier-successor-reference-only` with the same successor dataset
+  to refresh the Factory-sealed base/gold roles. This supported mode runs only
+  those 16 verifier roles, retains exact typed argv and API-introduction compile
+  evidence, and performs no candidate, model, provider, grader, or holdout call.
+  Once that receipt and both candidate arms are complete, run
+  `--managed-verifier-successor-finalize`. It accepts no treatment or grader
+  overrides, runs the sealed adaptive RewardKit path, keeps treatment,
+  contract-synthesis, and grader costs separate, and publishes the diagnostic
+  Trial Result last. The original clock remains authoritative, so an expired
+  repair is inspect-only.
+  When an original-authority managed run has a complete provider-free
+  revalidation matrix and no successor handoff, use `stet runs
+  finalize-managed-diagnostic --out <root> --dataset <sealed-dataset>
+  --original-authority`. It binds the original admission and operation clock,
+  runs the same 32-role, contract, and qualified v2 grading gates, and never
+  reruns model-under-test agents. An expired operation remains diagnostic and
+  cannot gain acceptance credit.
 - `stet eval report` is the canonical decision surface over finished artifacts.
 - `stet eval status` is the canonical health/check-in surface for active roots.
 - For a two-arm comparison, begin with the report's task-paired rows: strict

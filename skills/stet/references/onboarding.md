@@ -77,18 +77,37 @@ rules, or selector internals before Stet can do useful work.
   is skipped instead of running a broad repository verifier. `keep_broad` is
   compatible only when explicitly configured for a manual fixed-manifest
   build; automatic onboarding rejects it before verification starts.
-- Use `stet suite onboard` when the ready-task floor requires incremental
+- Use `stet onboard` (alias of `stet suite onboard`) when the ready-task floor requires incremental
   history expansion. It commits each bounded cohort before verification,
   continues from the ledger-backed cursor on rerun, reuses only matching
   setup-contract evidence, and keeps every task environment source-bound. To
   reuse an existing PASS corpus without rediscovery, pass its discover manifest
   with `--manifest`; Stet freezes that manifest and its patch bytes before the
-  first cohort. Use `--harbor-backend worktree` for serial Docker-free proof.
+  first cohort. If a PASS task lacks a retained-response-attested `ai_task`,
+  onboard verifies its patch digests, enriches it under the manifest's recorded
+  `llm_policy`, and preserves the admitted task/source/patch identity before
+  freezing; enrichment failure stops onboarding fail-closed. Omitted `--test`
+  detects a family verifier (pytest, `npm test`,
+  Go, Bazel, …). That fill is not an explicit `--test` flag, so setup-agent
+  still runs. After gold and fail-to-pass proof, onboard persists the install
+  recipe in the host setup-generation library and reuses it on later
+  invocations, including when scoring later withholds READY. Use
+  `install_config.post_patch` only for repository setup that must run after
+  verifier patches are applied (for example, rebuilding compiled artifacts);
+  Stet keeps those commands separate from the unchanged `test_cmd` and never
+  bakes them into the environment image.
+  Use
+  `--harbor-backend worktree` for serial Docker-free proof. Docker or Daytona
+  gold/F2P needs a starter `.stet/stet.harness.yaml` and `.stet/harbor.Dockerfile`;
+  onboard writes those when missing and does not overwrite a custom harness.
   The terminal build summary, onboarding receipt, and later Trial Result context
   carry the ledger projection; fewer than 10 ready tasks blocks instruction A/B,
   while reaching a count floor never substitutes for canonical evidence gates.
-  By default, automatic onboarding stops at the requested `--target-ready N`
-  ready-task floor. To temporarily opt into a bounded `2N` valid reservoir and
+  By default, automatic onboarding searches default-branch history until the
+  requested `--target-ready N` ready-task floor. `--search-budget` is an
+  explicit spend cap on candidates examined; omit it to keep searching the
+  frozen history until that floor or until the cursor cannot advance. To
+  temporarily opt into a bounded `2N` valid reservoir and
   deterministic `representative_v1` panel, set
   `STET_ONBOARD_REPRESENTATIVE_V1=1` before starting with a fresh `--out`
   directory. An existing N-floor ledger cannot be expanded by enabling this
@@ -225,7 +244,12 @@ stet suite discover --repo . --rev-range main~200..main --limit 200 --target-pas
 stet suite build --repo . --manifest .stet/discover-manifest.yaml
 #    To search incrementally until a ready-task floor instead, use:
 #    stet suite onboard --repo . --out .stet/onboarding-run --target-ready 20 \
-#      --search-budget 200 --cohort-size 25 --retry-budget 2 --test "<repo test cmd>"
+#      --cohort-size 25 --retry-budget 2 --test "<repo test cmd>"
+#    Default search is default-branch history until --target-ready; pass
+#    --search-budget N only as an explicit candidate spend cap.
+#    --cohort-size is the PASS-task wave size: each wave scans remaining
+#    history until that many PASSes, then verifies them. It is not a
+#    commit-scan cap.
 #    Pass --ai-cmd "<command>" to use your selected agent and model for generated
 #    setup and targeted test selection. Durable rerun feedback never stores that
 #    command verbatim; re-enter it through an approved channel before rerunning.
@@ -248,11 +272,17 @@ stet suite build --repo . --manifest .stet/discover-manifest.yaml
 #    explicit/configured auto fails closed. The
 #    agent only proposes: Stet pins configured tests and validates every root,
 #    command, evidence digest, environment fingerprint, and gold result.
-#    Requires Docker by default. Add --harbor-backend worktree to verify
-#    base-fail/gold-pass in local git worktrees from --repo instead — no
-#    Docker daemon needed. Worktree-built tasks are explicitly worktree-only:
-#    Docker validation and Harbor export refuse them. Use Docker for portable output.
+#    Requires Docker by default. Add --harbor-arg "--env daytona" to fan
+#    gold/F2P to Daytona cells (DAYTONA_API_KEY; omit --harbor-cmd;
+#    sandboxes default to 8192 MB), or
+#    --harbor-backend worktree to verify in local git worktrees from --repo
+#    instead — no Docker daemon needed. Worktree-built tasks are explicitly
+#    worktree-only: Docker validation and Harbor export refuse them. Use Docker
+#    for portable output.
 #    Build is complete only when the dataset root has build-summary.json.
+#    Suite onboard success is `onboarding_receipt.v1.json` with environment
+#    `eval_ready` and ready_count at the completion-policy floor (default 30);
+#    `build-summary.json` alone is not a customer-complete onboard sentinel.
 #    Interrupting suite build cancels active verifier subprocesses; the output
 #    remains partial until a terminal build summary exists.
 #    During onboarding, if task directories exist but build-summary.json is
@@ -311,6 +341,10 @@ Too-few task recovery:
   output-relative evidence reference; restore the configured AI gate and rerun
   the same slice before widening the range or treating error records as policy
   rejections.
+- If discovery stops with `stopped_reason: discovery_window_exhausted`, the
+  frozen history window produced no further eligible candidates before an
+  explicit `--search-budget` was spent. Widen or shift the range; do not treat
+  it as an AI-gate outage.
 - If discovery stops with `stopped_reason: history_objects_unavailable`, the
   checkout is a filtered or incomplete Git source, not a low-yield slice. Fetch
   the required history from its promisor remote (for example,
@@ -349,12 +383,14 @@ Too-few task recovery:
   not make a task eligible.
 - If the repo uses broad repo-level tests but commits rarely edit tests, rerun
   discover with `--allow-no-test-changes`.
-- If discover's dropoff is dominated by LLM-gate reasons (`no_hard_signal`,
-  `mechanical`, `low_complexity`, `boilerplate`, ...), widening `--rev-range` and
-  `--allow-no-test-changes` will not help, and `--min-complexity` only affects
-  gate-PASS complexity (it cannot clear `no_hard_signal`). Treat the repo as
-  low-yield for behavioral evals: pick a repo with richer behavioral PR history
-  or author tasks manually.
+- Discovery keeps difficulty and signal reasons such as `no_hard_signal` and
+  `low_complexity` as advisory evidence when the independent quality decision
+  accepts the candidate. Let execution establish F2P before using those reasons
+  to profile task difficulty or fast-corpus eligibility. False-proof, leakage,
+  unsafe-scope, non-production-only, zero-test, invalid-execution, and invalid-
+  identity findings still reject before publication. If the remaining dropoff
+  is dominated by hard quality failures, widen the source range or choose a repo
+  with richer behavioral history.
 - If the repo is a docs/release wrapper or implementation lives in a submodule
   or sibling repo, say that concretely and continue setup in the actual
   implementation repo/root when it is unambiguous and the AGENTS.md/CLAUDE.md
@@ -423,6 +459,9 @@ Quality onboarding rules:
   `claude setup-token` and storing the printed token in
   `~/.config/stet/claude-oauth-token` with `0600` permissions; Stet reads that
   file and forwards `CLAUDE_CODE_OAUTH_TOKEN` only to Stet-managed Claude runs.
+  Claude-backed graders read the same file, so no manual export is needed for
+  grading either; when neither the env var nor that file is usable the grader
+  fails with an auth error naming the expected token path.
   Do not put the token in shell profiles, repo `.env` files, or committed
   config. For one-off automation, use command-scoped env:
   `CLAUDE_CODE_OAUTH_TOKEN=<token> stet ...`. Stet also accepts Claude
@@ -452,6 +491,8 @@ Build writes `onboarding_receipt.v1.json` to the dataset root with:
 - `test_selector`: selector status, reason-code, proof-strength, runner,
   target-kind, fallback, and legacy-v1 counts when selection was attempted
 - `confidence`: `high`/`medium`/`low` with reasons
+- `completion_policy`, `environment_readiness`, and ledger `corpus_state`
+  (`qualifying`, `trial_ready`, `action_required`; never `activated`)
 - `lifecycle`: `journey_kind: "onboard"`, `decision_grade: "exploratory"`
 - `agent_feedback`: the additive `agent_feedback/v1` repair projection for
   `suite onboard --json` (`ready`, `needs_action`, or CLI-only `invalid`)
@@ -532,6 +573,12 @@ next action is setup/install-config repair, not starter-slice approval. A
 (unbuildable repo, reason in `build-summary.json`); supply a deterministic
 `--install-config` recipe or fix the Dockerfile environment — see
 [dataset-build](dataset-build.md).
+
+A `setup_executor_unavailable` reason is different: the current launcher cannot
+safely start the setup provider (for example, an enclosing macOS Seatbelt blocks
+a nested provider sandbox). It is an environment-authority blocker, not a
+repository verdict. Do not retry the same command or edit the repository; rerun
+from an attested Stet outer launcher or a provider-owned setup executor.
 
 If `warnings[].code` includes `test_relevance_mismatch`, do not treat a
 Docker-only retry or wider rev range as sufficient. The selected task paths are

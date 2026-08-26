@@ -79,26 +79,30 @@ stet eval compare \
 ```
 
 Use `--denominator-policy include-contaminated` only when the operator
-explicitly wants an exploratory full-denominator read. Report that validity and
-denominator policy separately: contamination labels
-(`agent_network_contamination`, `agent_answer_contamination`) are non-blocking
-flags. Those cells keep their real `matrix_status` and count under
-`publishable`, but they are not automatically clean; inspect the trace,
-blocked-access events, and dataset overlap before making rollout-grade or public
-claims, or exclude them by flag for a contamination-free denominator.
+explicitly wants an exploratory full-denominator read. Report validity and
+denominator policy separately. Generic `agent_network_contamination` remains an
+advisory flag and does not remove a cell from the publishable denominator.
+Confirmed `agent_answer_contamination` preserves the cell's real
+`matrix_status` as capability evidence, but marks the cell invalid and excludes
+it from leaderboard and model-comparison authority.
 
 `evidence.network_posture` is where those flags are readable without opening
 per-task files: it carries the run's declared network tier and policy prompt
 version, and one entry per flagged cell with the flag kind, the route that fired,
 a one-line excerpt, the transcript path, and the declared posture at the time.
 The human report renders the same under `Network policy:` and `Contamination:`.
-Exposure changes no counts — `denominator_effect` is `none` — so treat a flagged
-cell as a finding to adjudicate, not as a cell Stet has already removed. Candidate
-agents run with their provider's web tools available, so bare use of one is not
-flagged under `declared_open`; route `agent_web_tool_used` appears only where the
-tool was restricted or denied. A reach for the change under review reads as
-`agent_answer_contamination` with a named route, or as
-`agent_external_source_url`, under every posture. Read
+Generic network exposure changes no counts, so treat that flag as a finding to
+adjudicate. Candidate agents run with provider-native WebFetch/WebSearch available
+across Claude Code, Codex, and Cursor. Bare use of one is not flagged under
+`declared_open`; route `agent_web_tool_used` appears only where the tool was
+restricted or denied. A recognized reach for the change under review reads as
+`agent_answer_contamination` with a named route under every posture and fails
+authority closed.
+Current high-confidence routes cover GitHub PR/commit/raw/API and target-repo
+Sourcegraph forms; alternate forges, issue-linked prose, URL encodings, and new
+provider envelopes remain detection gaps. A
+generic external-source reach can instead read as `agent_external_source_url`
+and is advisory. Read
 `decision_receipt.compare.multi_arm`, `multi_arm.standings`, and
 `statistics.multi_arm` instead of reconstructing counts by hand. New multi-arm
 reports include quality columns in `multi_arm.standings`; bind metric claims to
@@ -259,6 +263,30 @@ For agentic v2.alpha, pointwise grading writes per-arm traces under
 `pairwise_ranking.v1.json` sidecars. The default shape is baseline-vs-candidate
 (or each extra arm vs the first arm), not an N^2 matrix or repeated grading
 pass; use `--pairwise-max-judge-calls` to cap sidecar/task expansion.
+Use the optional `obligation_normalized` projection to compare tasks without
+letting repeated criteria overweight one task-grounded obligation. Keep its
+negative and reward-hacking guardrail failures noncompensatory; the projection
+does not replace the primary pairwise preference. For direct agent-authored
+rubrics, include maintainability, ownership, abstraction quality, repository
+fit, scope, robustness, negative behavior, and headroom only when they
+materially distinguish candidate quality; do not create one criterion per
+reporting facet. Compare these concerns as task-level engineering evidence, and
+do not infer them from tests or mechanical cleanliness alone. A
+reference-patch-introduced file is cited through
+`agent.patch`; Stet does not invent a `repo/` path that is absent from the
+candidate-blind base snapshot. Source-defined obligation roles may correct a
+criterion's role metadata only when the complete covered set is unanimous;
+mixed or unknown role coverage remains invalid.
+Bare artifact paths gain `repo/` only when they exactly identify a regular file
+in the candidate-blind base snapshot; directories and unknown paths fail closed.
+Before a RewardKit sidecar contributes a directional preference, its semantic
+admission must cover all ten stable reporting dimensions and every criterion in
+both arms must carry at least one material candidate citation with a non-empty
+line range. Missing dimensions or material ranges keep the task inspect-only;
+the report retains the typed blockers and warnings but excludes its preference,
+strength, dimension votes, details, and obligation-normalized score from the
+directional aggregate. A saturated arm is reported as a warning rather than an
+automatic blocker so genuine high-quality headroom remains measurable.
 Read sidecar readiness fail-closed: `invalid` means contract/provenance/verdicts
 or stale-workspace evidence blocked the sidecar, `legacy_absent` means
 pre-sidecar evidence, and `directional` is iteration signal. Current alpha
@@ -360,9 +388,19 @@ When the failure taxonomy shows `no_patch` or `infra` counts, surface them in th
 interpreting the counts: `agent_no_patch`, `patch_capture_empty`,
 `patch_capture_sanitized_empty`, and `unknown_no_patch` are task-level no-patch
 outcomes, while `setup_failed_before_agent`, `agent_never_ran`, and
-`verifier_failed_before_patch_application` are invalidating infra blockers. The
+`verifier_failed_before_patch_application` are invalidating infra blockers. A
+failing row that carries a producer-attested behavioral test verdict is scored
+as a real failure, not an infra blocker, so an `infra` count should never
+absorb cells whose tests actually ran. A run evaluated before that rule shipped
+can still hold the older label in its cached `reports/summary.json`; rerunning
+`stet eval report --out <root>` rebuilds the summary and reclassifies those
+cells, so do not hand-delete the file. The
 operator needs to know whether the delta is model/task signal or an artifact of
-broken setup or verification. `oracle_test_patch_conflict` is also an
+broken setup or verification. A trial that carries no session log and no agent
+timing failed before the agent ran, so Stet leaves `agent.patch` absent rather
+than writing a zero-byte one; absence there is the infra blocker, not a capture
+defect, while a zero-byte patch still marks degraded capture on a trial that did
+run. `oracle_test_patch_conflict` is also an
 invalidating infra blocker, not a test failure: the hidden oracle `test.patch`
 still would not apply after the verifier restored the paths that patch owns, so
 the agent's implementation was never measured.
@@ -742,6 +780,23 @@ Baseline reference rules:
 Use [status-checkin](status-checkin.md) for active status, heartbeat, waiting,
 blockers, inspect-or-wait decisions, and status receipts. Keep this file focused
 on compare interpretation and recovery.
+
+## Closeout Assertions
+
+Do not re-derive closeout claims by grepping run logs; an agent transcript
+inside the run root can contain the same literal a guard looks for. Assert
+against receipts instead:
+
+```bash
+stet eval assert --run-root /path/to/run-root --expect tasks=25 \
+  --expect grader-model=claude-sonnet-5 --json
+```
+
+Assertions: `staged-binding`, `no-legacy-grader-cmd`, `report-present`, and,
+when the matching `--expect` is given, `grader-identity` and `cost-max`
+(`cost-zero` is available via `--assert`). Missing or ambiguous evidence fails
+closed, an unrecorded cost is unknown rather than zero, and any failure exits
+non-zero.
 
 ## Inspect Handoff
 

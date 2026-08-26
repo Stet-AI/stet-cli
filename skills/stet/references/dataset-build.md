@@ -27,17 +27,48 @@ discover (fetch change requests -> prefilter -> LLM scoring -> manifest)
 default; `stet suite build --harbor-backend worktree --repo <path>` runs
 base-fail/gold-pass verification in local git worktrees instead, no Docker
 daemon needed, but requires a local repo with every task base commit).
+`stet suite onboard --harbor-arg "--env daytona"` and
+`stet suite build --harbor-arg "--env daytona"` fan gold/F2P to Harbor Daytona
+(`DAYTONA_API_KEY`; omit `--harbor-cmd` to keep the pinned `harbor[daytona]`
+extra). Docker remains the default. Local Docker preflight is skipped, and
+sandboxes default to 8192 MB unless `--override-memory-mb` is already set.
+Harbor mints one reusable content-hash snapshot (`harbor__<hash>__snapshot`)
+per distinct task image and never deletes it, so the Daytona organization
+snapshot cap (30) would otherwise cap concurrent distinct images. Stet evicts
+its own oldest `harbor__*` snapshots at run start and run end, but only while
+the org is at or near the cap, so reuse still hits; snapshots newer than 30
+minutes, still building, or named without the `harbor__` prefix are never
+touched. Set `STET_DAYTONA_SNAPSHOT_GC=0` to leave the inventory alone. A
+create refused at the cap is reported as `infra_daytona_snapshot_cap`, and a
+run whose snapshot stays unreadable for over 10 minutes aborts as
+`snapshot_service_unavailable` instead of waiting out the environment-start
+timeout. A recipe whose `https://go.dev/dl/go…` download hardcodes a linux
+architecture other than `amd64` fails the entire Daytona export, naming the
+Dockerfile and line, because that toolchain cannot exec in an amd64 sandbox; the
+build-time form is `sh -c 'goarch=amd64; case $(uname -m) in aarch64|arm64)
+goarch=arm64;; esac; curl -fsSL
+https://go.dev/dl/go<version>.linux-$goarch.tar.gz -o /tmp/go.tar.gz'`. Only
+go.dev-hosted Go download URLs are matched, so mirrors and non-Go toolchains are
+not covered.
 A harness-less worktree route requires explicit `--harbor-backend worktree` and
 an explicit `--test` or persisted test command; Stet does not infer a verifier
 or apply harness selector or runner defaults when no harness manifest exists.
 When that backend is explicit, a harness used only for `test_selection` may
 omit `runner.harbor_cmd` and `environment.dockerfile`; those fields are
 required only for Docker-backed verification.
-The worktree backend uses Stet-owned `GOCACHE` and `TMPDIR` roots for each
-task/command; it deliberately preserves an existing `GOMODCACHE` so it does
-not redownload modules per task. Do not redirect `GOMODCACHE` per evaluation
-cycle unless that isolation is explicitly required and the duplicate-download
-cost is acceptable.
+The worktree backend uses a Stet-owned `TMPDIR` root for each task/command; it
+deliberately preserves an existing `GOMODCACHE` so it does not redownload
+modules per task. Do not redirect `GOMODCACHE` per evaluation cycle unless that
+isolation is explicitly required and the duplicate-download cost is acceptable.
+Ordinary verifier phases share one durable `GOCACHE` instead of minting a cold
+one per run, so repeated builds stay warm and stop rewriting the same objects
+to disk; `STET_SHARED_GO_CACHE_DIR` (absolute path) moves that root off the
+default under your user cache directory. If that root cannot be created the
+phase falls back to a per-run `GOCACHE` and still verifies, only colder. The
+candidate verifier role always keeps its per-run `GOCACHE` for isolation. Sealed
+and confined phases — an offline network posture, a digest-bound verifier-environment archive, or a
+reconstruction confinement root — keep their own isolated `GOCACHE`, because
+their containment is a correctness contract rather than a performance choice.
 For Bazel tasks, selector queries reuse Stet-owned Bazelisk and
 repository-download caches for the same environment cohort during that build
 command. By default those caches live in an ephemeral per-command root that
@@ -96,11 +127,37 @@ An enabled artifact-budget policy may compact or archive eligible completed
 evidence as its separate, reviewed pre-build reconciliation step. A storage
 admission refusal guarantees that Stet has not created or restarted the new
 dataset output root or created a new Git authority.
+Separately, every dataset build (manifest, rev-range, and base/head) checks
+free space before starting and refuses with an infra-classified error when it
+is below a 10 GiB reserve. The check covers every distinct volume the build
+writes to — the managed scratch base, the dataset output root (the worktree
+verifier runtime root is created beside it, on the same volume), and the Harbor
+export cache — so putting
+scratch on a second volume cannot hide a full output volume. Paths on one
+device are measured once, so a single-volume host behaves as before. The
+message names the failing volume, its free bytes, and the reserve.
+`STET_SCRATCH_MIN_FREE_BYTES` (byte count, optional KiB/MiB/GiB/TiB suffix;
+`0` disables) adjusts the build reserve; other commands, including
+`stet artifacts compact` and reclaim tooling, are never blocked by it.
+
+The same check runs again before each task in manifest, rev-range, and
+base/head builds, so
+a build that started with room refuses the next task once the host has filled
+up instead of exhausting it mid-task. A volume measured within
+`STET_SCRATCH_FREE_HEADROOM_BYTES` (default 2 GiB) above the reserve is not
+refused outright: the bounded scratch reclaim runs and the volume is measured
+again, and only a volume still under the reserve is refused. An unparsable
+value fails the run, because a watermark you believe is set but is not would
+silently weaken the floor. `STET_BUILD_MATERIALIZATION_MAX_BYTES` (default `0`,
+disabled) adds an operator guard rail against a runaway build on a host that
+has room overall: it refuses when any of those volumes has lost more than that
+many bytes since this build's own start gate. It measures the host, not this
+process alone, and an unparsable value warns and leaves the ceiling disabled.
 `suite select` is the bridge from historically merged / selected task
 candidates to a launchable rules slice: it oversamples built task dirs, runs
 gold replay preflight, drops replay-invalid or unchecked tasks, and writes a
 derived `stet.suite.yaml` with only gold replay valid `selection.task_ids`.
-Bazel F2P selector receipts retain only query-proven positive labels; repo-relative patterns such as `src/...` are replaced before base/gold proof runs. When that focused proof succeeds and P2P would otherwise only fall back to the original broad command, P2P reuses its existing gold trial while the receipt retains the original broad command identity.
+Bazel F2P selector receipts retain only query-proven positive labels; repo-relative patterns such as `src/...` are replaced before base/gold proof runs. When that focused proof succeeds and P2P would otherwise only fall back to the original broad command, P2P reuses its existing gold trial while the receipt retains the original broad command identity. Bazel console attestation accepts `(cached)` result rows, so a warm or operator-supplied `--bazel-cache-root` no longer blocks the broad-command parent proof: coverage is proven by one explicit result row per selected target, not by the footer's executed count.
 PR/MR-backed flows keep the `prs` source vocabulary for compatibility. GitHub
 PRs use `gh`; GitLab MRs use `glab`. When an enterprise remote is ambiguous
 such as `code.company.com`, pass `--change-provider github|gitlab` and, if
@@ -280,7 +337,7 @@ finding, because a fetch under a declared-closed policy means enforcement failed
 while the same fetch under a declared-open one means the agent disregarded the
 stated policy. Do not treat an open declaration on those runs as permission to
 move dependency setup or verifier installs back into runtime.
-Even when network stays enabled, candidate guards deny obvious target-answer
+Even when network stays enabled, shell candidate guards deny obvious target-answer
 routes such as public PR/commit pages, raw source on any host (not only the
 target repo's, since a reference implementation is an answer too), GitHub API
 answer endpoints, target upstream git history fetch/show/apply paths, and fetches
@@ -288,12 +345,17 @@ from the working copy's own configured remotes, which is the only route that can
 see the leak on a private repository with no public slug. The denial is scoped to
 those routes rather than to the tools that reach them: `curl` and `wget` run, so
 an agent following the stated policy can read documentation and registries
-instead of spending turns discovering its fetch tools were refused outright. Provider web fetch and
-search surfaces are denied uniformly across the candidate arms — cursor,
-claude-code, and codex all run with them off — because one arm with provider web
-access confounds model capability with tool availability in every cross-arm
-comparison. Candidate-visible denials are intentionally
-generic; use the operator artifacts for precise route and validity diagnostics.
+instead of spending turns discovering its fetch tools were refused outright.
+Provider-native web fetch and search remain available uniformly across candidate
+arms. Those provider surfaces do not pass through the shell guard, and Cursor's
+headless policy cannot deny a PR path while allowing documentation on the same
+host. The workspace prompt therefore carries the prohibition, and a
+trace-confirmed solution fetch fails comparison and leaderboard authority closed
+even when the task's tests passed. This detector is route-specific rather than a
+URL firewall: alternate forges, issue-linked prose, encodings, and unrecognized
+provider envelopes remain residual bypasses. Candidate-visible shell denials are
+intentionally generic; use the operator artifacts for precise route and validity
+diagnostics.
 Some provider CLIs still expose harness-looking launch details such as `/app`,
 sandbox/trust flags, or headless execution modes; treat those as residual
 eval-awareness risk until the provider wrappers support less revealing launch
@@ -309,7 +371,15 @@ phase to its provider endpoints, which is what makes an unrelated-host fetch
 fail rather than merely be flagged. It requires Harbor's container egress
 control, so it is accepted only with the docker backend on a Linux host; the
 worktree backend and non-Linux hosts (including macOS) fail fast with
-`stet_network_tier_unsupported`, and it never silently degrades to `open`. Whichever tier ran is written into the exported `task.toml`
+`stet_network_tier_unsupported`, and it never silently degrades to `open`. A
+base-URL override for a registered provider (for example `OPENAI_BASE_URL`,
+`OPENROUTER_BASE_URL`, `OPENCODE_GO_BASE_URL`, `ANTHROPIC_BASE_URL`) is both
+forwarded into the sandbox and added to the allowlist from one registry, so a
+custom endpoint cannot be reachable but unnamed, or named but blocked. On
+Daytona, where one create-time allowlist covers every phase, a composed list past
+the organization's 20-domain cap fails admission with
+`stet_network_tier_daytona_allowlist_overflow` naming the domains that did not
+fit, rather than being truncated. Whichever tier ran is written into the exported `task.toml`
 per phase and recorded under `network_policy.declared_tier` in
 `runner_runtime.v1.json`, so the declared policy and what actually ran are the
 same statement.
@@ -352,7 +422,7 @@ runner:
     - --override-memory-mb
     - "8192"
     - --override-cpus
-    - "2"
+    - "4"
 ```
 
 Use this for `ENOMEM` / OOMKilled failures during agent setup, including
@@ -647,10 +717,23 @@ exists, for example `uv run --frozen --no-sync coverage run -m pytest ...` or
 use a vetted `--install-config` recipe; do not ask the LLM install-config path to
 invent an opaque wrapper.
 When a generated install_config command invokes `uv` directly from `/app`, Stet
-makes `uv` available before running the baked install layer. Generated install
-and test commands cannot use `cd`, `&&`, or other shell chains; subdirectory-only
-projects should fail closed under synthesis unless you route through a vetted
-explicit recipe or operator path supported elsewhere. Init-generated uv starters
+makes `uv` available before running the baked install layer. Generated setup
+and test commands cannot use `cd`, `&&`, or other shell chains. A vetted
+deterministic install-config recipe's `test_cmd` may use a top-level fail-fast
+`&&` chain only when every segment is independently allowlisted; Stet executes
+the original command unchanged and rejects all other shell composition. When
+that vetted chain contains only CMake configure/build preparation followed by
+the exact `ctest --test-dir <dir> --output-on-failure -R <literal-filter>`
+shape, and any build target is the same literal test name, Stet reuses the
+standard CTest console adapter for
+named base-fail/gold-pass evidence without splitting or rewriting the chain.
+If both variant build transcripts bind the same sole patched source to that
+target through standard CMake `Building C/CXX object` progress, Stet can also
+use that protocol evidence for scoring; missing or ambiguous bindings remain
+non-READY.
+Subdirectory-only projects should fail
+closed under synthesis unless you route through a vetted explicit recipe or
+operator path supported elsewhere. Init-generated uv starters
 use an unpinned bootstrap; other Dockerfiles may receive Stet's default uv
 bootstrap unless they already carry the `# stet-uv-toolchain` marker. If an
 opaque wrapper hides the `uv` invocation, make `.stet/harbor.Dockerfile`
@@ -661,7 +744,8 @@ configured `--test` command instead of editing Stet's built-in allowlist. Stet
 trusts operator-provided test commands exactly after shell-safety checks; the
 built-in allowlist mainly constrains model-generated install/test commands.
 
-The built-in allowlist covers npm/pip/go/cargo/bazel/make/bundle/uv plus an
+The built-in allowlist covers npm/pip/go/cargo/bazel/make/bundle/uv, `ava`,
+`npx playwright`, plus an
 extended build-tool tier: `mvn`, `./mvnw`, `gradle`, `./gradlew`,
 `dotnet restore|build|test`, `cmake`, `ctest`, `ninja`, `meson`, `corepack
 enable|prepare`, `autoreconf`, `./configure`, `composer`, `sbt`. `cp`/`mv` are
@@ -739,7 +823,15 @@ After >= 80% gold pass, verify test_cmd relevance: pick a task with test
 patch, confirm test_cmd runs those files. Under `--llm-install-config`, build
 attempts runner-neutral selector evidence for generated whole-suite verifiers.
 Explicit `--test` or config-provided test commands remain the task commands
-unless the repo declares a `test_selector` config. During strict F2P proof,
+unless the repo declares a `test_selector` config. Set
+`test_selector.command_intent: declared_exact` only when the admitted raw
+command is already the intended scoring authority; Stet executes it unchanged
+and still requires a complete named-test base-fail/gold-pass differential.
+Use `declared_broad` when the raw command is the immutable parent. Stet proves
+that parent first, and a derived compressed child replaces it only after an
+independent replay preserves the same complete named-test differential; an
+unattested or mismatched child leaves the parent in authority.
+During strict F2P proof,
 Stet may derive flags-preserving Bazel label candidates when `bazel query` (or
 Bazelisk) resolves a package pattern to actual test-rule labels and proves their
 direct srcs, Rust crate srcs, direct data source files, or buildfiles cover
@@ -762,6 +854,19 @@ and `discriminator_set` explain the narrow base-fail/gold-pass admission witness
 while `terminal_coverage_commands` retains the complete selector-approved
 authored surface that candidate validation must pass. A test may therefore be
 required for scoring even when it passes at base and is not a discriminator.
+
+The proof command and the scored command are not the same command, so Stet now
+checks that the scored surface can actually observe the proven oracle. For Go
+runners it compares the package patterns in the task's persisted test command
+against the package holding the proven discriminators; `go test` builds one
+binary per directory, so a scored `./internal/a/...` can never compile an
+oracle in `internal/b`. That task is unresolvable by construction, so the build
+rejects it with `oracle_not_compiled_by_scored_command` naming both command
+sets. The check fails open. A non-Go runner is out of scope and records
+nothing. A wrapper or shell-composed command, an operand-less `go test`, or any
+pattern set the gate cannot resolve is admitted with `oracle scoring coverage
+undetermined` appended to the selection receipt's reason, so the gap is
+auditable rather than invisible. Only a proven mismatch rejects.
 Automatic discovery additionally persists a `scoring_surface` target ledger.
 Every authored target has a required, excluded-with-evidence, or unresolved
 disposition, and required targets must be observed in a reporter-attested gold
@@ -904,7 +1009,20 @@ shared cache and Docker objects:
 
 ```bash
 stet artifacts doctor --repo . --roots .stet,.tmp --global-caches --docker --json
+stet artifacts scratch status --json
 ```
+
+Worktree verifier/validation roots and Harbor host staging roots use a managed
+global scratch registry. Normal completion and cancellation release them;
+debug retention expires after 24 hours. Run `stet artifacts scratch reconcile
+--json` to remove only registered expired roots. It never sweeps arbitrary
+temporary paths, and it does not touch Docker/BuildKit or persistent Harbor
+caches.
+
+For an ad-hoc local tool command, use `stet artifacts scratch exec --owner
+<owner> -- <command>` rather than setting cache paths under `/tmp` yourself.
+It leases `TMPDIR`, Go build/temp, uv, and Bazel state, while preserving any
+explicit `GOMODCACHE`.
 
 Doctor inventories published reference-mode Git authorities as fully protected
 storage with observed task reference counts. Compact cannot remove them yet;
@@ -921,7 +1039,67 @@ Successful compare/run completions now auto-drop their regeneratable scratch
 (`.harbor-dataset/` and `.smoke/`) while preserving evidence; set
 `STET_KEEP_SCRATCH=1` to keep it for debugging. To reclaim a backlog, prefer the
 native compact engine over manual `rm` so retention contracts and seals are
-honored. Scope it to one root or the whole repo, and always preview first:
+honored. Scope it to one root or the whole repo, and always preview first.
+
+`STET_SCRATCH_DIR` (absolute path) moves the managed scratch base to another
+volume, which is how you keep compiler caches and tarball repacks off an
+internal SSD. The base moves as one unit — roots, descriptors, receipts, and the
+registry lock — so nothing scratch-shaped stays behind, and Stet proves the
+volume enforces file locks before using it, refusing with an infra error on
+filesystems such as exFAT that grant every lock. Be honest about what it does
+not move: Docker layer storage lives in the Docker VM disk image, is the
+largest single consumer of a build, and no Stet variable redirects it. The
+dataset output tree and the worktree verifier runtime root beside it both follow
+`--out` and have no variable of their own, so point `--out` at the spill volume
+to move them. The Harbor export cache is the one that is separately settable,
+via `STET_HARBOR_EXPORT_CACHE_DIR` (it otherwise follows the user cache
+directory).
+Removable volumes are slower and can disconnect mid-run, which surfaces as an
+infra failure rather than a silent fallback to the internal disk.
+
+A finished Harbor run also reclaims the Docker containers, Compose networks, and
+tagged task images it created, instead of leaving them for the next run's
+preflight sweep. Reclaim is scoped by trial identity, so a concurrently running
+trial's objects, `stet-source-pack:*` base images, and the BuildKit build cache
+are never touched, and a failure only warns. It removes tagged per-trial images
+only: dangling or untagged layers are left to the preflight sweep. Reclaim is
+also skipped wherever the Docker preflight sweep is skipped, including
+non-Docker Harbor environments such as Daytona. Set `STET_KEEP_RUN_DOCKER=1` to
+keep a run's containers and images for debugging.
+
+The Harbor uv cache for the pins currently in use carries a 10 GiB ceiling,
+checked when Stet resolves the pin directory, and at most once every five
+minutes — so an immediate re-run after lowering the ceiling will not re-enforce
+straight away. Over budget, it removes least-recently-used buckets from a fixed
+allowlist of remotely-fetched wheel and registry-index caches (`simple-*` and
+`wheels-*` only), skipping any bucket touched in the last hour. Read this scope
+literally: the ceiling does **not** bound `archive-*`, which holds the unpacked
+package trees that `environments-*` symlinks into and is the bulk of a warm
+cache. Those, the managed `python`/`tools` roots, `sdists-*` and `builds-*`
+(local-source and PEP 517 build state), and any bucket a future uv version
+introduces are never removed, because the pinned Harbor invocation keeps live
+state there. Note also that reusing a cached
+entry does not update its mtime, so the one-hour skip is a write-recency signal,
+not proof of idleness — it is safe only because every bucket in the allowlist
+costs at most a re-download. If nothing is evictable the ceiling warns and
+proceeds rather than failing a run, so a cache dominated by `archive-*` can sit
+above the limit. Set `STET_HARBOR_UV_CACHE_MAX_BYTES` to change it, or `0` to
+disable; it takes a byte count with an optional KiB/MiB/GiB/TiB or KB/MB/GB/TB
+suffix, all interpreted as binary multiples, and an unparsable value warns and
+falls back to the default.
+
+A second ceiling, `STET_HARBOR_UV_ARCHIVE_MAX_BYTES` (default 10 GiB, same
+suffix rules), covers exactly what the first one cannot: `archive-v*` plus
+`environments-v*`. It never deletes anything — a live `uv tool run` keeps its
+interpreter inside those directories — so exceeding it prints one warning naming
+the measured size and the ceiling, and the run proceeds. If the family can only
+be measured partially, the reported total is a lower bound and an under-budget
+answer warns as uncertain. That family is reclaimed only when the pin itself
+retires, so treat the warning as a signal to investigate an abnormally large pin
+or to raise the value; `0` disables it, and disabling both knobs makes the pass
+fully inert. If you already set `STET_HARBOR_UV_CACHE_MAX_BYTES=0` to switch the
+pass off, set `STET_HARBOR_UV_ARCHIVE_MAX_BYTES=0` as well — otherwise this
+second ceiling still runs and writes its stamp and lock into the pin.
 
 For a configured filesystem archive backend, `stet artifacts archive --repo .
 --root <completed-root> --backend <id> --json` previews moving only raw replay

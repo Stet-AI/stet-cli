@@ -41,6 +41,9 @@ Keep these constraints in the hot path:
 - Missing, stale, partial, inspect-only, invalid, under-graded, or degraded
   evidence fails closed for promotion, rollback, superiority, default, and
   public claims. A good score on degraded evidence is still degraded evidence.
+- Keep `stet eval score --out` outside both `--dataset` and `--agent-patches`;
+  overlap is refused before score artifacts are written. Structural scores are
+  additive diagnostics, never correctness or rollout evidence.
 - Baseline refresh is not promotion. Baseline refresh updates the frozen
   reference for future compares; promotion mutates rollout state and requires
   promotion-grade Trial Result evidence.
@@ -193,7 +196,7 @@ models, setting up a repo, improving a skill, or checking a release?"
 | Large reusable dataset | `stet suite discover` and `stet suite build`; for a first enforced reference build, prepare its exact base authority with `stet suite bootstrap-authority` | [dataset-build](references/dataset-build.md) |
 | Research, plan, or custom artifact quality | Choose or write custom rubrics first | [rubric-authoring](references/rubric-authoring.md) |
 | Promote, monitor, or roll back | Lifecycle commands after canonical Trial Result evidence | [release-lifecycle](references/release-lifecycle.md) |
-| Find where Stet is using disk or reclaim run/scratch artifacts | `stet artifacts doctor` to discover repo + cache + Docker pressure, then `stet artifacts compact --dry-run` to preview and `--apply` to reclaim; never raw `du`/`rm` on `.stet` roots | [dataset-build](references/dataset-build.md) |
+| Find where Stet is using disk or reclaim run/scratch artifacts | `stet artifacts doctor` covers repo/cache/Docker pressure; `stet artifacts scratch status` covers managed host scratch. For an ad-hoc tool command, use `stet artifacts scratch exec --owner <owner> -- <command>` so its temporary caches are leased. Preview repo compaction before `--apply`, and use `scratch reconcile` only for registered expired roots; never raw `du`/`rm` on `.stet` roots | [dataset-build](references/dataset-build.md) |
 
 ## Eval Rules Workbench
 

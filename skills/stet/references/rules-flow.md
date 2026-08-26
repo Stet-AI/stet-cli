@@ -58,9 +58,9 @@ Roles:
   non-zero exit; use `error.code` and `error.action` to choose the next setup
   step.
 - `manifest resolve`: inspect normalized inputs before launch. Prints the canonical resolved change manifest as YAML (or JSON with `--json`); injected defaults (e.g. `context.baseline.source`, `context.candidate.source`, `policy.version`, `treatments[*].path`) are inlined silently — there is no separate validation verdict. On a malformed manifest, `manifest resolve` exits non-zero; without `--json` it emits a plain-text stderr line, and with `--json` it emits a structured `{"error": {"code", "message", "field"}}` envelope on stdout. A non-zero exit is the validation contract — treat it as "malformed manifest" and read `error.code` / `error.field` (or the stderr line) for the field-precise reason.
-- `eval rules plan`: preflight tasks, arms, graders, frozen-baseline reuse, cost confidence, missing pricing/cost data, and cheaper alternatives without launching compare evidence. It persists an `eval_rules_plan.v1.json` receipt with replay-validity identity that a matching launch can reuse. Before replay, plan resolves every charged arm through the same local provider/config boundary as execution; `launch_error.phase: resolve_arm_model` means the model cannot launch, so use a registry-backed key for CLI `--baseline-model` / `--candidate-model`, configure its provider, or pass `--ai-cmd` for a custom provider. Keep `model:<name or alias>` selector syntax inside YAML manifests; do not pass that selector wrapper literally as a CLI model value. Before launch, require every verifier stdout/stderr path named by replay validity to remain readable after plan cleanup; a missing path is a fail-closed artifact-lifecycle blocker, not reusable gold proof. It is not free: plan runs the Harbor `oracle`-agent gold-replay validation containers to populate `replay_validity` and runs the LLM-grader preflight, so under contention it routinely takes 8–10+ minutes. Replay validity uses matching proven dynamic F2P selector evidence from `build_logs/test_selection.json` when available, then `task.yaml` `validation.fail_to_pass_tests`, before falling back to broader `tests/test_outputs.py` commands. A future `--quick-plan` that skips replay validation does not exist yet; when an operator needs a sub-minute readiness check, reach for `stet manifest resolve` instead. The next command, `stet eval rules` without `--plan`, is the charged launch. The plan output's `task_selection_adequacy.verdict` is usually informational; values such as `insufficient_history` describe historical sample size for confidence calibration. Exception: AGENTS.md/CLAUDE.md rules runs below 10 selected retained tasks are blocked as `task_selection`; expand the onboarding dataset first instead of launching a tiny rules comparison. The plan receipt also carries an `interpretation` (`kind: preview`) block; narrate it to the user per the operator-contract interpretation rule — state the odds and tier-matched verb from `confidence`, offer `one_liner` verbatim, and never relay raw posture tokens.
+- `eval rules plan`: preflight tasks, arms, graders, frozen-baseline reuse, cost confidence, missing pricing/cost data, and cheaper alternatives without launching compare evidence. It persists an `eval_rules_plan.v1.json` receipt with replay-validity identity that a matching launch can reuse. Before replay, plan resolves every charged arm through the same local provider/config boundary as execution; `launch_error.phase: resolve_arm_model` means the model cannot launch, so use a registry-backed key for CLI `--baseline-model` / `--candidate-model`, configure its provider, or pass `--ai-cmd` for a custom provider. Keep `model:<name or alias>` selector syntax inside YAML manifests; do not pass that selector wrapper literally as a CLI model value. Before launch, require every verifier stdout/stderr path named by replay validity to remain readable after plan cleanup; a missing path is a fail-closed artifact-lifecycle blocker, not reusable gold proof. It is not free: plan runs the Harbor `oracle`-agent gold-replay validation containers to populate `replay_validity` and runs the LLM-grader preflight, so under contention it routinely takes 8–10+ minutes; replay tasks run through a bounded concurrent pool, and `--harbor-concurrency` raises that pool (effective replay parallelism is capped at 4). Replay validity uses matching proven dynamic F2P selector evidence from `build_logs/test_selection.json` when available, then `task.yaml` `validation.fail_to_pass_tests`, before falling back to broader `tests/test_outputs.py` commands. A future `--quick-plan` that skips replay validation does not exist yet; when an operator needs a sub-minute readiness check, reach for `stet manifest resolve` instead. The next command, `stet eval rules` without `--plan`, is the charged launch. The plan output's `task_selection_adequacy.verdict` is usually informational; values such as `insufficient_history` describe historical sample size for confidence calibration. Exception: AGENTS.md/CLAUDE.md rules runs below 10 selected retained tasks are blocked as `task_selection`; expand the onboarding dataset first instead of launching a tiny rules comparison. The plan receipt also carries an `interpretation` (`kind: preview`) block; narrate it to the user per the operator-contract interpretation rule — state the odds and tier-matched verb from `confidence`, offer `one_liner` verbatim, and never relay raw posture tokens.
 
-  If every replay verifier is blocked by a typed Harbor runtime failure (for example, an unavailable Docker daemon, auth, quota, or rate limit), `replay_validity.status` is `unchecked`, not `replay_slice_invalid`. A recognized pre-test dependency-fetch failure receives one confirmation retry; if it remains blocked, it is likewise `unchecked`. Preserve the per-task receipts, restore the Docker or registry/proxy prerequisite, and rerun the same plan; do not drop or replace tasks on that evidence.
+  If every replay verifier is blocked by a typed Harbor runtime failure (for example, an unavailable Docker daemon, auth, quota, or rate limit), `replay_validity.status` is `unchecked`, not `replay_slice_invalid`. A recognized pre-test dependency-fetch failure receives one confirmation retry; if it remains blocked, it is likewise `unchecked`. An operator interrupt (context cancellation) also leaves unreached tasks `unchecked` instead of convicting the slice. Preserve the per-task receipts, restore the Docker or registry/proxy prerequisite, and rerun the same plan; do not drop or replace tasks on that evidence.
 - `eval rules`: launch the bounded rules-backed run. By default the compare projects Harbor test outcomes. Pass `--retest-tests` (or equivalently `--validate-arg "--retest-tests"`) on the main `stet eval rules` launch to run real validate-side tests on both arms instead of projecting; it applies symmetrically to baseline and candidate. The setting is persisted in the rules runtime artifact and re-applied automatically by `--relaunch-arm`, so a relaunch retests the same way the original launch did. Retest is opt-in only on the main launch (not the `checkpoint`/`holdout`/`skill` subcommands). When the fresh compare writes incomplete required grader coverage, launch makes one bounded in-place repair/regrade attempt before final reporting; use `eval rules repair` if coverage remains incomplete or the run is interrupted.
 - `eval status`: explain the current phase or health
 - `eval rules repair`: recover/rebuild report and grader coverage from the persisted runtime without running a model-under-test agent. A `patch_repair_required` blocker means a non-empty `agent.patch` lacks validation; run the emitted `stet runs repair-patches --out <arm-root>` command. Patch repair first runs functional verifier retests with no model or evaluator invocation, then separately backfills AI coverage and requested graders; unavailable evaluator capacity leaves a retryable quality receipt without discarding the verifier result. `--revalidate-tests-only` rejects `--discover` and `--ai-cmd`; it uses only the retained patch. Only explicit `--relaunch-arm <arm>` can spend tokens, and only for selected transient empty-patch cells. `eval rules resume` remains accepted for compatibility. Pass `--parse-retries N` to forward grader JSON parse-repair attempts during regrade recovery. Pass `--report-mode separate_axes|strict_publishable_pass` to pin the reporting mode when the baseline and candidate arms were produced by Stet binaries whose default drifted; baseline mode is used automatically otherwise.
@@ -209,19 +209,27 @@ For agentic v2.alpha pointwise grading, set
 `eval.grader_runtime: v2.alpha_rewardkit` or pass
 `--grader-runtime v2.alpha_rewardkit`, and still provide
 `eval.grader_ai_model_id` / `--grader-ai-model-id`. Stet rewrites the existing
-candidate-blind `verification_contract.v1` as one flat 30–40-item binary rubric.
-Reporting dimensions are compatibility tags, not per-dimension quotas;
-synthesis favors task-relevant guardrails, behavioral separators, and stretch
-criteria with future-model headroom. Calibration outcomes establish actual
-model separation and ceiling headroom; contract generation alone does not.
+candidate-blind `verification_contract.v1` for the legacy RewardKit path. On
+source-pack-bound regrade synthesis, Stet instead has the native agent author
+and independently criticize a holistic `AgenticRubricV2`; there is no fixed
+criterion-count target. Criteria are task- and repository-shaped engineering
+decisions, while reporting dimensions remain tags rather than quotas.
+Calibration outcomes establish actual model separation and ceiling headroom;
+rubric generation alone does not.
 For Codex synthesis, the contract cache sidecar binds the mint's actual model
 invocations and token usage; a cache hit makes no new call, and dollar cost is
 unavailable when the provider does not report it. If deterministic validation
 exhausts the bounded synthesis attempts, the task validation directory retains
 a raw-free failure receipt with the same usage, typed failure, and response
 hash/byte identity; no contract is published.
-Stet then runs one read-only agentic judge
-session per task/arm, with bounded retries only for malformed response shapes.
+Stet then runs one read-only agentic judge session per task/arm, with bounded
+retries only for malformed response shapes. The direct candidate grader returns
+one judgment for each original rubric criterion: `bar_met`, optional
+`headroom_met`, evidence citations, concise reasoning, and a typed abstention
+when the available evidence cannot support a trustworthy answer. It does not
+translate holistic criteria into `.__bar` / `.__headroom` pseudo-criteria or ask
+the model to echo conjunct text. RewardKit retains a diagnostic projection of
+the completed judgment rather than becoming a second semantic language.
 If that bounded response-shape retry budget is exhausted, the task remains
 unavailable with `failure_kind=evaluator_runtime` and
 `failure_category=runtime`; contract validation continues to fail closed as
@@ -236,10 +244,13 @@ closed. Tasks missing a staged `verification_contract.v1` fail closed as
 unavailable; on `stet runs regrade-graders`, add
 `--synthesize-verification-contracts` to synthesize missing candidate-blind
 contracts (cached by task identity, so every arm of the same task reuses one
-identical contract). Synthesis accepts Claude or Codex models and uses the
-provider-specific isolated prompt-only transport: Claude uses its zero-tool
-Claude session, while Codex uses native Codex CLI execution with isolated
-configuration and read-only sandboxing. Default `--parse-retries 1` permits one semantic
+identical contract). Synthesis accepts Claude, Codex, or explicit `cursor/`
+models via `--ai-model-id` and uses the provider-specific isolated transport:
+Claude uses its zero-tool Claude session, Codex uses native Codex CLI execution
+with isolated configuration and read-only sandboxing, and explicit `cursor/`
+models use the Cursor `agent` CLI in read-only ask mode confined to the
+workbench, with the synthesis prompt written to a file under the isolated
+runtime temp directory rather than passed as a huge positional argv. Default `--parse-retries 1` permits one semantic
 repair after the initial synthesis response, while transport failures do not
 retry. Add `--force-fresh-verification-contract` with
 `--synthesize-verification-contracts` to quarantine and rebuild an otherwise
@@ -272,15 +283,29 @@ was observed. If the failed process emitted one internally consistent completed
 usage event, the trace also retains its token counts and reported cost status;
 otherwise usage remains unavailable. It never persists raw command output.
 
-The direct alpha judge supports zero-subagent macOS Claude and native Codex
-profiles. Claude receives only `Read`, `Grep`, and `Glob`. Codex runs direct
-`codex exec` with an isolated home, read-only workspace, no user/project rules,
-read-only shell/search, no write/delegation/web extensions, and outbound network
-limited to the bound Codex executable. Each profile binds its executable and confinement identity.
-A Cursor/Composer **grader** fails closed before invocation
-because the installed headless Cursor CLI has no enforceable tool allowlist.
-This does not prevent Cursor/Composer from being the independent model under
-test when the grader is Claude.
+The direct alpha judge supports confined Claude, Codex, and Cursor profiles on
+the prepared candidate-blind workspace. Claude receives only `Read`, `Grep`,
+and `Glob` under `sandbox-exec` on macOS or `bwrap` on Linux. Codex runs direct
+`codex exec` with an isolated home, native read-only sandbox, read/search shell,
+and no native delegation or web extensions. Cursor runs `agent` in isolated,
+sandboxed ask mode. Each profile binds its executable, confinement identity,
+and agent topology.
+
+Pass `--grader-subagent-max N` with `v2.alpha_rewardkit` to compare a
+zero-subagent judge against exactly N separately confined Stet evidence scouts
+plus one final judge. Scouts receive deterministic criterion partitions; the
+final judge receives their structured findings but must still independently
+return the complete criterion set with valid candidate citations. Budget at
+least `N+1` calls per task, plus any configured final-response shape retries.
+
+For a same-model AGENTS.md A/B, v2 keeps one candidate-blind verification
+contract fixed across both arms and measures the code artifacts induced by the
+two instruction files. Each arm binds the exact AGENTS.md path,
+present/deleted state, content SHA-256, and shared treatment digest. The result
+may become decision-grade only when `grader_discrimination.v1.json` certifies
+the exact v2 profile for the `same_model` / `instruction_surface` /
+`agents_md` boundary. A cross-model certificate, non-v2 grader, unchanged or
+incomplete AGENTS.md identity, or compound treatment remains inspect-only.
 
 For Cursor-backed model-under-test runs, use `Composer 2.5` / `composer-2.5`
 and `agent.name: cursor`; do not use `composer-2.5-fast` unless the fast tier is
@@ -296,13 +321,10 @@ Treat the run as a harness/bootstrap failure: fix Cursor auth/config or the
 pre-patch verifier boundary and rerun, instead of regrading or interpreting
 zero-pass metrics as model quality.
 
-Cursor is not a provider-schema grader runtime: the `agent` CLI emits free text,
-not schema-forced JSON, so Stet cannot infer a cursor grader provider. To grade
-with a Cursor model in a cursor-only environment, force the shell-text bridge:
-`--grader-runtime shell_text --grader-ai-model-id composer-2.5 --grader-ai-cmd
-'agent --print --output-format text --mode ask --model composer-2.5 --trust
-"$(cat)"'`. The wrapper must own Cursor auth (a local `agent login` session on
-PATH is sufficient); Stet forwards only Claude evaluator credentials.
+Cursor is not a `provider_schema` grader runtime. Route it explicitly through
+`v2.alpha_rewardkit` with a `cursor/<model>` judge id so Stet owns the isolated
+ask-mode command, strict result parsing, citations, profile identity, and call
+accounting instead of relying on a shell-text wrapper.
 
 For Claude model-update selectors, `model:opus 4.8` is accepted as an alias for
 canonical `claude-opus-4-8`. Cost estimates use the bundled pricing table in
@@ -381,6 +403,15 @@ overrides; CLI values take precedence over suite YAML. `stet eval rules skill`
 also accepts `--task-order-seed` and writes it into its synthesized iteration
 suite; omit the flag for fresh per-run randomness.
 
+The harness CLI cache is host-backed, so it needs an environment whose bind
+mounts reach your machine: local Docker, `apple-container`, and `singularity`.
+Harbor's cloud environments (`--env daytona`, `modal`, `ec2`, …) rewrite every
+mount source to its container target, so no host cache can back them. Under
+`auto` Stet renders no cache mount there and reports `effective_mode: off` in
+`runner_runtime.v1.json`; under `on` it fails the run at launch rather than
+report a cache result the host cannot back. Trials then install the agent CLI
+from the network unless the verifier image already carries it.
+
 When Stet injects a task dependency-install command, it runs in an ordinary
 Dockerfile layer so the resolved Go, Cargo, Node, Python, or other runtime
 dependencies persist in the finished verifier image. Stet does not mount a
@@ -444,6 +475,26 @@ Per-task `worktree_execution_request.v1.json` records the resolved executable,
 requested model/reasoning/sandbox, credential materialization, and process exit
 without claiming that the provider accepted those requested settings.
 
+To compare reasoning levels while holding the model fixed, declare the typed
+`reasoning_effort` treatment and set per-arm values under `harness_settings`:
+
+```yaml
+change:
+  kind: rules
+  rules:
+    treatments:
+      - kind: reasoning_effort
+    harness_settings:
+      reasoning_effort:
+        baseline: low
+        candidate: max
+```
+
+Use the same `eval.baseline_model` and `eval.candidate_model` in the suite.
+`reasoning_effort` cannot be mixed with file treatments or `rules.context`;
+the plan, runtime, resume path, and Trial Result retain the typed comparison
+surface instead of treating it as a generic harness change.
+
 `stet eval rules` is non-destructive by default when a matching rules runtime
 already exists. It reuses completed evidence, auto-resumes candidate-phase
 partial evidence when Stet can prove the replay is safe, and refuses to discard
@@ -485,11 +536,12 @@ a gold-valid compare completes.
 
 ## Default Quality Graders
 
-For non-skill treatments (AGENTS.md, CLAUDE.md, model_update, harness_bundle,
-docs_glob), `eval rules` automatically includes the repo's quality graders from
-`stet.yaml` `quality:` config, or the recommended default (`craft` +
-`discipline`) when no quality config exists. This ensures decision-grade
-evidence on the first run without requiring post-hoc `regrade-graders`.
+For non-skill treatments (AGENTS.md, CLAUDE.md, model_update, reasoning_effort,
+harness_bundle, docs_glob), `eval rules` automatically includes the repo's
+quality graders from `stet.yaml` `quality:` config, or the recommended default
+(`craft` + `discipline`) when no quality config exists. This ensures
+decision-grade evidence on the first run without requiring post-hoc
+`regrade-graders`.
 
 The rules-default profile bundles **11 graders total**: the coding-quality trio
 (`equivalence`, `code_review`, `footprint_risk`) plus the full **8 craft +
@@ -500,6 +552,12 @@ If the repo pins a `quality:` profile in `.stet/stet.yaml` (e.g.,
 `discipline` only), the rules-default eleven are REPLACED by the pinned set —
 see
 `quality_profile.source` in plan output to confirm which path resolved.
+Only the repo root's own `stet.yaml` / `.stet/stet.yaml` is consulted for
+`quality:` config; parent directories are never inherited.
+Precedence: when the change manifest pins an explicit `graders:` list and the
+treatment is not an instruction surface, the arms run exactly that list — repo
+`quality:` bundles are not appended. Leave `graders:` unset to get the
+quality panel.
 This now matches the **leaderboard** quality bundle while keeping the
 rules-specific coding-quality trio in front of it.
 
@@ -594,6 +652,14 @@ For harness-bundle guards, keep the public/private boundary straight:
 
 ## Receipt
 
+For a new queue-driven `stetd` run, `done` is backed by the run record's
+`trial_result_ref`, not only the mutable `eval_report_path`. The ref is bound to
+the exact `run_id` and request digest and names immutable report bytes by
+run-relative object path, SHA-256, and byte length. After automatic resume,
+`stetd` adopts the current rules-root report and seals that same admitted byte
+sequence; a missing, stale, foreign, or changed report fails closed instead of
+requiring an operator to rerun `eval report` or refresh artifacts manually.
+
 ```text
 STET :: RULES REPORT
 
@@ -640,6 +706,14 @@ The rules flow is the preferred path for A/B testing AGENTS.md or CLAUDE.md.
 It provides full provenance, release lifecycle integration, and writes the
 treatment content directly to the container filesystem so the agent reads the
 correct version from disk at runtime.
+
+With `eval.grader_runtime: v2.alpha_rewardkit`, arm manifests and task details
+preserve the resolved AGENTS.md identity separately from the fixed grader
+contract. This attributes artifact-quality movement to the instruction change
+without letting candidate instructions rewrite their own rubric. A clean
+one-lever run is measurable immediately, but remains inspect-only until a
+protected same-model AGENTS.md discrimination certificate matches the exact v2
+grader profile.
 
 If the work is an iterative wording search, run cheap probes only to discard
 obviously bad drafts. As soon as one draft becomes the current best candidate,
@@ -760,11 +834,17 @@ eval:
   harness: .stet/high-memory.harness.yaml
 ```
 
-Docker-backed Harbor runs use an environment build/start timeout multiplier of
-`1.5` by default. Override it for an unusually heavy environment with
-`--harbor-arg "--environment-build-timeout-multiplier 2"` or the equivalent
+Harbor runs default the environment build/start timeout multiplier by backend:
+`1.5` on local Docker, `4` on sandbox backends (any non-docker `--env`, e.g.
+`daytona`, whose sandbox creation performs a declarative image build inside the
+start window). Override it for an unusually heavy environment with
+`--harbor-arg "--environment-build-timeout-multiplier 6"` or the equivalent
 `runner.harbor_args` entry; values must be greater than zero and no more than
-`3`. If startup still reaches Harbor's exact environment-start timeout, Stet
+`8`. Note an explicit override replaces the backend default, so a value below
+`4` narrows the sandbox ceiling. On sandbox backends the validation time budget
+is automatically widened by the environment-start ceiling, so `--time-budget`
+keeps meaning time for verification work itself.
+If startup still reaches Harbor's exact environment-start timeout, Stet
 records a terminal infra cell with no agent or patch attempt, continues sibling
 cells, and excludes that cell from missing-grader coverage.
 

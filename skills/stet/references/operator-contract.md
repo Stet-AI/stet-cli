@@ -17,12 +17,79 @@ back to a human operator.
 Use Trial Results and status JSON for machine consumption. Use terminal
 receipts to summarize the result in one scan for the operator.
 
+For the default agent-to-customer or Create Benchmark handoff, expose only the
+typed `status`, `result`, and `action` projection. Keep Factory manifests,
+Managed packets, grader receipts, authority paths, and internal lifecycle
+vocabulary out of this projection. If the customer explicitly asks to inspect
+evidence, provide a separate audit-only drilldown; never add those internals to
+the three-field projection. The projection reads canonical status and Trial
+Result state; it never replaces those artifacts or reconstructs their verdict.
+
+Preserve the projection's exact value vocabulary when relaying it in a
+machine-shaped response:
+
+- `status`: `working`, `recovering`, `complete`, or `needs_action`
+- `result`: `pending`, `unavailable`, `promote`, `hold`, `rollback`, or `inspect`
+- `action`: `wait`, `deploy_candidate`, `keep_current`, `revert_change`,
+  `review_result`, or `resolve_blocker`
+
 The agent owns interpretation. A completed run, failed run, inspect-state run,
 or check-in is not finished until the agent has read the relevant JSON,
 extracted the decision/status data, and translated it into an operator-facing
 judgment. Do not respond with only paths, commands, report links, or raw status
 output; use those as evidence links after the verdict, evidence quality,
 effective grader coverage, risks, and next action.
+
+For the typed agent/web run path, the request operation timeout is a
+no-progress window, not a total runtime limit. Typed progress renews the
+persisted window across interruption and resume, while an unchanged run still
+fails closed and an absolute 12-hour backstop fences work that never reaches a
+canonical result. Renewal does not itself authorize extra model execution;
+the existing recovery policy remains authoritative. A local or cloud executor
+adapter may drive the same typed request, but the customer projection remains
+the three fields above.
+
+The signed-in hosted shell at `https://www.stet.sh/app` connects GitHub through
+Clerk before it can list repositories. GitHub's OAuth `repo` scope is broad and
+must be approved by the customer; connection alone does not authorize a Stet
+run. The customer then selects one repository, and the server revalidates that
+exact repository before persisting the benchmark request.
+If a public repository is outside the account's GitHub affiliations, the
+customer may find it by exact `owner/name`; the connected GitHub token resolves
+its provider ID, and the same server-side revalidation still gates the grant.
+
+The hosted run ID is a durable reconnect handle. While its projection is
+`working` or `recovering`, show progress only; while it is `needs_action`, show
+the exact typed action without report findings. A completed run may separate
+directional evidence from protected confirmation only after the canonical
+Trial Result is verified. Missing or mismatched report bytes fail closed to
+`review_result` rather than reusing an earlier finding.
+
+A hosted quality-and-cost result also requires fresh, native decision-grade
+cost evidence. Missing, stale, or directional cost evidence remains available
+for exact artifact inspection but surfaces as `needs_action / unavailable /
+resolve_blocker`; never present it as a completed cost claim.
+
+If bounded automatic recovery ends before producing a canonical Trial Result,
+the terminal action identifies the result-authority owner and says to rerun
+only after that authority is repaired. Do not replace it with generic blocker
+text or infer report findings from the failed attempt.
+
+If evaluation preflight refuses the run before launch, preserve its typed
+`eval_plan_blocked` action: the Evaluation owner resolves the plan blocker and
+reruns the evaluation. Never infer report findings from this terminal.
+
+When the Trial Result has no valid native or adaptive behavioral lane, surface
+`needs_action / unavailable / review_result` and preserve its typed timeout,
+non-start, or unknown-evidence action. Do not turn that report's internal hold
+into `keep_current`. Valid native/adaptive disagreement remains an explicit
+`complete / inspect / review_result` conflict.
+
+Render `decision_receipt.why` and `decision_receipt.next_action` as canonical
+report interpretation, separate from the typed customer `action`. A fixed
+diagnostic may prove the hosted submit, reconnect, and report join, but it does
+not prove grader or model quality; say that limitation explicitly in the
+canonical interpretation and never promote it into protected confirmation.
 
 When an eval receipt carries an `interpretation` block (on `eval_rules_plan.v1.json`
 with `kind: preview`, or `eval_report.v1.json` with `kind: performance`), base the
@@ -246,7 +313,8 @@ restarts, lifecycle mutations, or commands that discard evidence.
 | Error pattern | Agent action |
 |---|---|
 | Command not found / CLI error | Check `stet` installed and on PATH. Report. |
-| Auth failure / 401 / 403 | Report credential issue. Do not retry. |
+| Auth failure / 401 / 403 / entitlement denied | Report credential or license issue. Do not retry. |
+| `entitlement_verification_unreachable` (exit 22) | Not a license denial. Stet already retried the entitlement check with backoff and the control plane stayed unreachable. Report the connectivity fault, not billing; rerun only after connectivity is restored. |
 | `waiting_on_quota` | Wait until `retry_after`; Stet will resume automatically and reuse completed artifacts. |
 | Timeout | Read `stet eval status --out <root>` first. Recommend wait when healthy, rerun only after a real stall or explicit discard. |
 | Docker / container failure | Run `stet harbor cleanup` first. If no run is active, offer `stet harbor cleanup --apply`; add `--prune-buildkit` only for explicit BuildKit cache cleanup. Then rerun with lower effective concurrency. |

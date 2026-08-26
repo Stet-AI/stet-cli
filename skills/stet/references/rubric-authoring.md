@@ -147,6 +147,13 @@ Task-detail grader context:
   `insufficient_evidence` when the rubric needs patch evidence that is missing,
   and `no_patch_but_change_required` when an implementation task produced no
   substantive patch.
+- A scored verdict must carry a real rationale. Stet rejects one whose `summary`
+  is built only from placeholder words, or whose placeholder-opening `summary`
+  sits alongside an all-placeholder `strengths`/`risks` list, as a retryable
+  semantic grader failure rather than admitting the score. This catches a judge
+  that answers with a schema probe instead of a judgement; terse but real
+  rationales keep their score. A dimension that legitimately has nothing to say
+  belongs in `not_applicable` or `insufficient_evidence`, which take no score.
 - Treat prompt, rubric, example-set, context, reference, pairwise position, and
   truncation-policy changes as `grader_profile` changes. Stet stores safe policy
   IDs and digests for those measuring-device inputs; mixed profiles are

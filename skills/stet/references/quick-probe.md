@@ -134,6 +134,19 @@ stet eval smoke --repo . --models "opus 4.6,sonnet 4.6" --tasks 5 --json
 Add `--agent <provider>` with `--ai-cmd` only when smoke must use a specific
 harness provider instead of Stet's inferred runtime.
 
+Before it spends a task, smoke runs a contract probe over the plumbing the trial
+depends on: sandbox start, egress, agent-provider handshake, grader call, and
+teardown. When a plumbing defect is the suspicion, run the probe alone:
+
+```bash
+stet eval smoke --repo . --probe --json
+```
+
+Each step reports pass/fail with a typed reason and a next action, so a broken
+backend, firewall rule, credential, or grader surfaces in about two minutes
+instead of after a full single-task trial. Pass `--skip-probe` to run the trial
+without the gate.
+
 ## Escalate Only When Needed
 
 - Need a reusable frozen "before" object for later compare or rerun continuity:
