@@ -2,17 +2,18 @@
   <img src="assets/stet-mark.svg" width="64" height="64" alt="Stet logo">
 </p>
 
-<p align="center"><strong>Change control for AI coding agents</strong></p>
+<p align="center"><strong>Evaluate coding agents on your own repo</strong></p>
 
-# Improve the instructions, skills, and model settings your coding agents actually use
+# Test Claude Code, Codex and Cursor on your repo's merged PRs
 
-Accepted repository work becomes replayable tasks so Stet can measure whether
-an `AGENTS.md` change, shared skill, model, or reasoning setting improves agent
-behavior before rollout. The coding agent proposes and applies changes; Stet
-measures the result against matched repository work and gates scoped promotion.
+Stet turns your merged PRs into replayable tasks, runs each agent setup on the
+same tasks, and grades the patches above pass/fail: tests, a checklist of
+required behaviors and code review, with cost and time alongside. Use it to
+pick a model or reasoning effort, or to A/B test an `AGENTS.md`, `CLAUDE.md` or
+skill change before it reaches every agent session.
 
 [Get started](BETA_QUICKSTART.md) · [See an example result](#example-trial-result) ·
-[Understand how Stet works](ONBOARDING.md)
+[Understand how Stet works](ONBOARDING.md) · [Leaderboard](https://www.stet.sh/leaderboard)
 
 ## What do you want to improve?
 
