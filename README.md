@@ -2,166 +2,102 @@
   <img src="assets/stet-mark.svg" width="64" height="64" alt="Stet logo">
 </p>
 
-<p align="center"><strong>Evaluate coding agents on your own repo</strong></p>
+<p align="center"><strong>Test coding agents on your own repo</strong></p>
 
-# Test Claude Code, Codex and Cursor on your repo's merged PRs
+# Find out whether a change to your coding agents helps
 
-Stet turns your merged PRs into replayable tasks, runs each agent setup on the
-same tasks, and grades the patches above pass/fail: tests, a checklist of
-required behaviors and code review, with cost and time alongside. Use it to
-pick a model or reasoning effort, or to A/B test an `AGENTS.md`, `CLAUDE.md` or
-skill change before it reaches every agent session.
+You are about to change a model, an `AGENTS.md`, a skill or a hook. Stet runs
+today's setup and the changed one on tasks made from your repository's own
+merged work, then shows you what each did: hidden tests, reviews of the
+patches, cost and time, task by task.
 
-[Get started](BETA_QUICKSTART.md) · [See an example result](#example-trial-result) ·
-[Understand how Stet works](ONBOARDING.md) · [Leaderboard](https://www.stet.sh/leaderboard)
+You ask your coding agent in plain words. It runs Stet and reads the result.
 
-## What do you want to improve?
+> **v0.15.0-rc.2 is a release candidate.** It adds the `stet run` workflow described
+> here. The latest stable release is v0.14.4, which has only the earlier
+> `stet eval` workflow; its guides are [below](#guides-for-the-earlier-stet-eval-workflow).
 
-### A/B test an `AGENTS.md` change
+## Install
 
-Compare current and proposed instructions on the same retained repository
-tasks, with the model fixed across both arms. Stet returns a scoped `promote`,
-`hold`, or `inspect` recommendation for the selected corpus and recorded
-harness.
-
-> Use the Stet skill to A/B test my proposed `AGENTS.md` change. Keep the model
-> fixed, plan before launch, and return the canonical Trial Result with its
-> recommendation, evidence limitations, and next action.
-
-### Improve `AGENTS.md` iteratively — Advanced
-
-Let your coding agent change one allowed instruction lever at a time while Stet
-persists loop state, measures each candidate, and protects holdout and promotion
-boundaries. The coding agent edits; Stet records, compares, selects, and gates.
-
-> Use the Stet skill to improve `AGENTS.md` within a bounded search space and
-> stop rule. Test one change at a time and ask before using holdout evidence or
-> promoting a finalist.
-
-### Test whether a skill helps
-
-Compare behavior with and without a new skill, or compare a committed skill
-with a revision, using replayable tasks and behavior-relevant graders. A new
-skill needs a true skill-absent baseline; a revision uses the committed skill.
-
-> Use the Stet skill to test whether this repo-managed skill helps. Plan before
-> launch, use the right baseline, and report `promote`, `hold`, or `inspect`.
-
-### Choose a model or reasoning effort
-
-Compare models on the same retained tasks, or hold the model fixed and compare
-reasoning-effort arms. Read correctness, quality, cost, uncertainty, validity,
-and residual risk separately; unavailable or incomparable dimensions stay
-visible.
-
-> Use the Stet skill to compare these configurations on the same repository
-> tasks. First ask whether I want a cheap diagnostic read or a gateable rollout
-> decision. Keep diagnostic evidence labeled directional; for a gateable choice,
-> use matched runs and return the canonical Trial Result.
-
-## How Stet works
-
-![Stet turns merged repository work into replayable tasks, evaluates a baseline and candidate with tests and graders, and returns a promote, hold, or inspect Trial Result.](assets/stet-loop.svg)
-
-Stet packages selected history as replayable tasks. It declares the treatment
-being tested and its intent, runs a baseline and candidate against the same task
-slice while controlling the other harness settings that are relevant, evaluates
-both with tests and declared graders, and writes a canonical Trial Result with
-one scoped recommendation and next action.
-
-## Example Trial Result
-
-### A real decision from repository work
-
-Historical April 2026 model comparison across 28 paired Zod tasks, with Opus
-4.6 and Opus 4.7 at identical high reasoning.
-
-| Observed measure | Opus 4.6 | Opus 4.7 |
-| --- | ---: | ---: |
-| Test pass rate | 42.9% | 42.9% |
-| Equivalence rate | 32.1% | 46.4% |
-| Observed cost per task | $19.96 | $8.11 |
-| Mean agent duration | 7m 58s | 3m 12s |
-
-**Historical receipt: `PROMOTE` candidate Opus 4.7, high confidence.**
-
-On this task corpus, the historical receipt recommended Opus 4.7 after it held
-the observed test pass rate steady, improved observed equivalence, and used less
-observed cost and time. These are selected observations; the receipt also used
-declared grader evidence not reproduced here.
-
-Historical April 2026 result, scoped to this 28-task Zod corpus and recorded
-harness. The legacy report predates Stet's current calibration and
-claim-readiness fields, so the displayed metric values are observations, not
-generalized or uncertainty-calibrated improvement claims.
-
-## Install and get a first result
-
-The CLI ships for macOS and Linux on x86_64 and arm64, and for Windows on amd64.
-The documented end-to-end Docker-backed evaluation workflow is currently for
-macOS and Linux.
-
-macOS and Linux:
+**1. The CLI**, on macOS or Linux (x86_64 and arm64):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0-rc.2
 ```
 
-Windows PowerShell:
+It installs to `~/.local/bin`; add that to your `PATH` if `stet --version` is
+not found.
 
-```powershell
-irm https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.ps1 | iex
-```
-
-Sign in to commercial Stet workflows, then install the Stet agent skill:
+**2. The skill**, which teaches your coding agent to use it:
 
 ```sh
-stet auth login
-stet auth status
 npx skills add https://github.com/Stet-AI/stet-cli.git --skill stet --all
-stet --version
-npx skills list
 ```
 
-The default evaluation path also needs a running Docker daemon, Python 3.12+,
-`uv`, and authentication for the model provider you plan to evaluate. The
-[beta quickstart](BETA_QUICKSTART.md) covers platform setup and verification.
+**3. The Python SDK**, only if you want to analyse results yourself (Python
+3.11+):
 
-In the repository you want to evaluate, ask your coding agent:
+```sh
+python -m pip install --pre stet-sdk
+```
 
-> Use the Stet skill to onboard this repo. First ask what work and decision I
-> want Stet to track. Read CI and repository history, propose a starter slice
-> from real merged work, prove which retained tasks are build-ready, and report
-> the slice rationale, coverage, gaps, and confidence. Stop with an onboarding
-> receipt before model evaluations; do not claim the slice is automatically
-> representative.
+A test on your own machine needs Docker running and a signed-in Claude Code or
+Codex, whichever your setups use. The model calls go through that login.
 
-## Why trust the result?
+## Ask
 
-Stet keeps correctness, quality, cost, uncertainty, validity, and grader
-coverage separate. Recommendations apply only to the declared change, selected
-task corpus, and recorded harness. Missing, stale, partial, invalid, or
-under-graded evidence cannot support promotion; Stet preserves the actual
-blocker status and exact next action instead of presenting it as rollout proof.
+In the repository you want to test, ask your coding agent, for example:
 
-Evaluation artifacts normally remain in local Stet output roots, and the
-audited Stet control-plane client path does not upload repository contents or
-evaluation artifacts. Configured coding-agent and grader providers can receive
-task instructions, repository context, patches, tests, and grading context.
-When you are signed in, the CLI also sends best-effort command-category and
-status events associated with the authenticated user. Those events are
-persisted server-side. Event metadata may include the root command, selected
-model or models, mode, output-directory basename, generic failure
-classification, and entitlement status or reason. A first-evaluation success
-or failure can enqueue customer outreach. The CLI currently exposes no
-telemetry opt-out. Stet does not claim a universal network sandbox.
+> Use Stet to test whether the edit I just made to `AGENTS.md` helps. Tell me
+> the likely cost and time, then start.
 
-## Learn more
+> Use Stet to compare the model we use today with a cheaper one on our own work.
 
-- [Beta quickstart](BETA_QUICKSTART.md)
-- [Prompt cookbook](PROMPT_COOKBOOK.md)
-- [How Stet works](ONBOARDING.md)
-- [Troubleshooting](TROUBLESHOOTING.md)
+> Use Stet to check the change you just finished for mistakes.
+
+## Read the result
+
+The report opens on your question and what the agents did, then goes task by
+task. Tests and reviews are shown side by side, including where they disagree.
+Ask your agent anything the report leaves open: it can export every patch, test
+result and review as files, or load the result in Python:
+
+```sh
+stet render board --root ROOT --report REPORT > board.json
+```
+
+```python
+import stet
+left, right = stet.open("board.json").snapshot().setups
+```
+
+A result covers the tasks that ran, on your repository, with those setups. A
+few tasks can show you a mistake worth fixing; they rarely settle which setup is
+better overall, and the report says so.
+
+## What leaves your machine
+
+- **A local test** keeps its tasks, patches and report on your machine unless
+  you publish them with `stet render report --share`.
+- **The model providers you use** receive task instructions, repository code,
+  patches and test results, as they do when you use a coding agent.
+- **A Hosted test** (`stet run --hosted`) runs on Stet's servers, which fetch
+  the repository. It needs a Stet account.
+- **When you are signed in**, some commands send Stet a usage event tied to your
+  account: the command, models, output directory's name, and whether it failed
+  and why. A first result can prompt an email from us. There is no opt-out yet.
+
+## Guides for the earlier `stet eval` workflow
+
+These describe v0.14.4, installed with
+`curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh`
+or, on Windows on amd64, with
+`irm https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.ps1 | iex`.
+The skill above is written for v0.15.0-rc.2.
+
+[Quickstart](BETA_QUICKSTART.md) · [Prompt cookbook](PROMPT_COOKBOOK.md) ·
+[How it works](ONBOARDING.md) · [Troubleshooting](TROUBLESHOOTING.md) ·
+[Changelog](CHANGELOG.md)
 
 The install script and agent skill are available under the [MIT License](LICENSE).
 The distributed Stet binary is governed by the [Stet Binary Terms](TERMS.md).

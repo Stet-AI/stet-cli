@@ -6,6 +6,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.15.0-rc.2] - 2026-12-26
+
+This release candidate adds a new way to test a change to your coding agents.
+`stet run` takes two or more setups, runs them on tasks made from your
+repository's own merged work, and prints a report that opens on your question.
+The earlier `stet eval` commands still work. Install it by version; the
+installer's default stays on v0.14.4.
+
+### Added
+- `stet run --ask FILE` compares setups that differ in model, effort,
+  instructions, skills or hooks. `--inspect` shows the setups, likely cost and
+  time before anything is spent, and running the same command again continues a
+  stopped test
+- `stet check` looks for mistakes in one finished change, judged against the
+  request it answers, and gives a script that shows each one
+- `stet render` prints a finished test's report, exports every patch, test
+  result and review as files, or writes the result as JSON
+- `stet job` follows, questions, continues or cancels a test on Stet Hosted,
+  for people with a Stet account
+- `stet auth budget FILE` lets an agent use a spending limit someone gave it
+- `stet board add` adds a setup to a finished test and reuses its answers
+- The `stet-sdk` Python package reads a finished result, on PyPI as an alpha
+
+### Changed
+- The `stet` agent skill is rewritten for `stet run` and is much shorter
+- Local tests run on machines without Go
+
 ## [v0.14.4] - 2026-08-26
 
 This patch release unblocks Bazel fail-to-pass proof on repositories with a
