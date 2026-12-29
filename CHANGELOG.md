@@ -6,6 +6,49 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-29
+
+Test a change to your coding agents on work your team has already merged.
+On macOS and Linux, use `stet run` to compare the patches, held-out tests,
+blind reviews, time and cost. For private repositories, GitHub Actions can
+run the signed-in agents while Stet Hosted handles builds and tests.
+
+### Added
+- Preview a comparison with `stet run --ask FILE --inspect`. Follow a Hosted
+  test with `stet job status --text LINK` ([15f8564][15f8564]).
+- Use `stet actions init` to set up a trusted GitHub runner. Choose a personal
+  runner for existing logins or `stet actions run` for a fresh ChatGPT sign-in
+  on a GitHub-hosted VM ([dafda67][dafda67], [7a4fce4][7a4fce4]).
+- Start a private comparison from Hosted on supported workspaces. Approve
+  ChatGPT directly at OpenAI or configure your personal Claude Code secret
+  in a protected GitHub environment. The workflow uses `stet actions attach`
+  to connect to one test ([9a38604][9a38604]).
+- Replay one fix on a trusted Mac without Docker, save a regression check
+  with `stet check`, or export a private HTML report with
+  `stet render report --root DIR --html FILE` ([c72f85c][c72f85c]).
+
+### Changed
+- Fetch the private revision and its history directly from GitHub using
+  the workflow’s short-lived read grant. The default workflow needs no
+  source upload from a developer machine ([0f14369][0f14369]).
+
+### Fixed
+- Read the results of failing user-supplied tests in `stet-sdk` 0.1.0a3
+  when the CLI returns exit code 6 ([ab8b7ce][ab8b7ce]).
+- Mark a GitHub Actions test unsuccessful when no task ran ([8d83596][8d83596]).
+- Keep a build slot available when an agent requests a nested check
+  during review ([43219e2][43219e2]).
+
+[15f8564]: https://github.com/Stet-AI/stet/commit/15f8564af136a6b8b2e14ed6cd67db6f6e2d9456
+[dafda67]: https://github.com/Stet-AI/stet/commit/dafda67725298015324a8aa0a7b34e95968ba196
+[7a4fce4]: https://github.com/Stet-AI/stet/commit/7a4fce4d278a2781f87eb4eb7466608994456e99
+[9a38604]: https://github.com/Stet-AI/stet/commit/9a38604a702b9e6d36bce74a063402f8edc8691a
+[c72f85c]: https://github.com/Stet-AI/stet/commit/c72f85c857a88fcae43177af07b6f9188e3d06f8
+[0f14369]: https://github.com/Stet-AI/stet/commit/0f14369628bae3e1aafef791fa30ca5b339193e1
+[8d83596]: https://github.com/Stet-AI/stet/commit/8d835964a4e243eb568cf396ad0982a6e40a70d4
+[43219e2]: https://github.com/Stet-AI/stet/commit/43219e2779caa5ef79485f49320a30ee3b29d8fa
+[ab8b7ce]: https://github.com/Stet-AI/stet/commit/ab8b7ce46c280baafc95794d5a12dc88a5cdaff5
+
 ## [v0.15.0-rc.3] - 2026-12-29
 
 Ask your coding agent whether a change to a rule or skill helped. On a Mac,

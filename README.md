@@ -13,16 +13,19 @@ patches, cost and time, task by task.
 
 You ask your coding agent in plain words. It runs Stet and reads the result.
 
-> **v0.15.0-rc.3 is a release candidate.** It adds the `stet run` workflow described
-> here. The latest stable release is v0.14.4, which has only the earlier
-> `stet eval` workflow; its guides are [below](#guides-for-the-earlier-stet-eval-workflow).
+For a private repository, open [Stet Hosted](https://app.stet.sh/) and choose
+**New test**. Where GitHub Actions is available, your agents can run on a
+fresh GitHub VM while Stet builds and tests the code. Review the
+[subscription setup](skills/stet/references/comparisons.md#use-a-subscription-from-github-actions)
+before approving the workflow. GitHub runner minutes and provider charges
+are separate from the Stet spending cap.
 
 ## Install
 
 **1. The CLI**, on macOS or Linux (x86_64 and arm64):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0-rc.3
+curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0
 ```
 
 It installs to `~/.local/bin`; add that to your `PATH` if `stet --version` is
@@ -91,11 +94,10 @@ better overall, and the report says so.
 
 ## Guides for the earlier `stet eval` workflow
 
-These describe v0.14.4, installed with
-`curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh`
-or, on Windows on amd64, with
+These guides cover the earlier commands, which are still available.
+On Windows on amd64, install the earlier workflow with
 `irm https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.ps1 | iex`.
-The skill above is written for v0.15.0-rc.3.
+The comparison workflow and agent skill above require macOS or Linux.
 
 [Quickstart](BETA_QUICKSTART.md) · [Prompt cookbook](PROMPT_COOKBOOK.md) ·
 [How it works](ONBOARDING.md) · [Troubleshooting](TROUBLESHOOTING.md) ·

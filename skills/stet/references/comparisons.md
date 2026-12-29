@@ -125,7 +125,7 @@ a saved patch. With both checks complete, read `result_file` directly.
 
 After approval, remove `--inspect`. Follow stderr for progress, or use
 `stet.compare_local(..., inspect=False, progress=print)` in
-`stet-sdk` 0.1.0a2. Each agent sees one snapshot, its own
+`stet-sdk` 0.1.0a3. Each agent sees one snapshot, its own
 instructions and a private home. Only installed tools and tracked files are
 available. There is no package download. If dependencies require a container,
 use a full evaluation. Keep the same command and result directory to resume.
@@ -167,8 +167,40 @@ code, local paths, test output and your notes.
 
 ## Use a subscription from GitHub Actions
 
-In a trusted private GitHub repository, run `stet actions init` for Claude.
-Use `--providers codex` or `--providers claude,codex` for other setups.
+In Hosted, open **New test** and select a trusted private GitHub repository.
+Where **GitHub Actions** is available, review the setups and cap, then start.
+The first run asks before adding the workflow. For protected branches, open
+**View workflow**, copy it into a pull request and review the new commit after
+it merges. The browser flow works for new tests with standard setups.
+
+For ChatGPT, keep the test tab open and approve the one-time code at OpenAI.
+Each new GitHub VM needs a fresh sign-in. For Claude, run `claude setup-token`
+once and add the result directly to the personal GitHub environment named on
+the page. Restrict it to the default branch and require your approval. Use
+only repositories whose workflow maintainers you trust. Never send the token
+to Stet or put it in a file. Approve only deployments you started. GitHub
+runner minutes and subscription charges are separate from the Stet cap.
+
+To start from the CLI, choose where the provider CLI runs.
+
+- To use ChatGPT on a fresh GitHub VM, run `stet actions init --providers codex`.
+  Enable device login in your ChatGPT security settings if your workspace permits it.
+  After committing the workflow, run `stet actions run` from the repo root in a private
+  terminal with gh, Bash, OpenSSL and unzip. Sign in to Stet and ChatGPT using
+  the two prompts. Only approve a run you started. The CLI uses a one-time key to
+  display the encrypted prompts locally. No saved Stet or Codex secrets are needed.
+  Your computer can disconnect after approval. Repeat sign-in for each new VM.
+- To reuse a local login, run `stet actions init --runner personal`.
+  Use a dedicated self-hosted runner scoped to this repo. Any workflow on it can
+  use its accounts, so trust every workflow and anyone who can change one.
+  Give it the label `stet-YOUR_NUMERIC_GITHUB_ID` (get the ID with `gh api user --jq .id`).
+  Install this Stet CLI, gh, jq and Codex. As the runner user, run `stet auth login`
+  and `codex login` with ChatGPT. The workflow uses those logins directly.
+- For a GitHub-hosted VM, run `stet actions init` for Claude. Use
+  `--providers codex` or `--providers claude,codex` if your account supports
+  Codex access tokens for automation. Follow the printed steps for personal
+  environment secrets.
+
 Review the generated workflow and commit it alongside `ask.json` on the
 default branch. Omit `repo` from the Ask. Stet pins the workflow repository
 and selected commit and refuses a different target.
@@ -186,16 +218,16 @@ For repositories that require Git LFS objects, use `--source checkout`.
 The runner checks out the repository and uploads the selected commit, its
 history and required inputs to the isolated Hosted executor.
 
-Follow the printed steps to add your Stet and provider secrets to your own
-protected GitHub environment. Use only an account approved for this automation.
-Never share seats, put secrets in the Ask or paste credentials into chat.
-The Codex workflow requires an account that supports access-token login.
+Use a personal protected GitHub environment and an account approved for this
+automation. Never share seats, put secrets in the Ask or paste them into chat.
 The usual Hosted Codex sign-in remains available separately.
 
-Choose **Actions → Stet → Run workflow**. Open the report from the workflow
-summary. Keep the workflow running. Its signed-in CLIs receive prompts and
-tool results. Stet runs the workspace, builds, tools and tests. GitHub bills
-runner time while connected. The Stet cap cannot limit subscription usage,
+For a personal runner or saved secrets, choose **Actions → Stet → Run workflow**.
+For fresh sign-ins, use `stet actions run`. Open the report from the workflow
+summary. If no tasks qualify, the workflow fails and links to the report explaining why.
+Keep the workflow running. Its signed-in CLIs receive prompts and
+tool results. Stet runs the workspace, builds, tools and tests. A GitHub-hosted VM consumes
+runner minutes while connected. The Stet cap cannot limit subscription usage,
 provider overages or runner minutes.
 
 This measures a single-prompt setup with Stet workspace tools and root
@@ -218,11 +250,13 @@ import sys
 # Stet keeps the script outside each snapshot. Import from the snapshot.
 sys.path.insert(0, os.getcwd())
 from csv_parser import parse_row
-row = "apple,pear,"
-actual = parse_row(row)
-print(row, "produced", actual)
-if actual != ["apple", "pear", ""]:
-    raise SystemExit(1)
+
+for row, expected in [("apple,pear,", ["apple", "pear", ""]),
+                      ("apple,pear", ["apple", "pear"])]:
+    actual = parse_row(row)
+    print(repr(row), "expected", expected, "got", actual)
+    if actual != expected:
+        raise SystemExit(1)
 ```
 
 Use the repository’s real entry point and a nearby case that should still
@@ -358,7 +392,7 @@ private edits in the local Ask and have the person enter them directly.
 ## Preview from Python
 
 Install or upgrade the Python SDK with
-`python -m pip install --pre "stet-sdk>=0.1.0a2"`.
+`python -m pip install --pre "stet-sdk>=0.1.0a3"`.
 For a new repository, use `stet.plan_trial` with its GitHub URL, full commit,
 one setup and the instruction change in `files` or `removals`. Put the decision
 in `goal`. An optional `question` checks a habit on every task. Hosted reserves its maximum

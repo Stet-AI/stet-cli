@@ -216,10 +216,14 @@ any repeats, in a new output directory.
 stet tasks replay --root "$ROOT" --cross-test "report:$REPORT=$TASK+tests:$PWD/tests.json" --out "$PWD/replay"
 ```
 
-Confirm the named case ran on each answer and the reference. Investigate
-a failing reference before treating the behavior as required. Check blind
-reviews, regressions, and total cost on matching attempts.
-Replay leaves the report unchanged.
+Read the JSON receipt even on failure. With `+tests`, exit 6 means an answer
+or reference failed, skipped a case or lacked a passing result. No cases
+anywhere is a replay error. Even on exit 0, confirm the exact case has a
+`pass` row on each answer and the reference. A suite summary alone cannot
+show that the saved command selected the case. Investigate a failing
+reference before treating the behavior as required. Check blind reviews,
+regressions and total cost on matching attempts. Replay leaves the report
+unchanged.
 
 ## GitHub Actions
 

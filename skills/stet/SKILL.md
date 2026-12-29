@@ -37,12 +37,12 @@ broader evidence or when local verification is unavailable.
 
 ## Tools
 
-Check `stet --version` and `stet check --help`. On macOS or Linux, install this candidate if the CLI is missing or lacks `--save`.
+Check `stet --version` and `stet check --help`. On macOS or Linux, install this release if the CLI is missing or predates v0.15.0.
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0-rc.3
+curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0
 PATH="$HOME/.local/bin:$PATH"
 ```
-For Python, run `python -m pip install --pre "stet-sdk>=0.1.0a2"`.
+For Python, run `python -m pip install --pre "stet-sdk>=0.1.0a3"`.
 
 ## Preview one change
 
