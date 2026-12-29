@@ -6,6 +6,43 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.15.0-rc.3] - 2026-12-29
+
+Ask your coding agent whether a change to a rule or skill helped. On a Mac,
+it can replay a past fix and show you what each agent did. Use a full
+evaluation for held-out tests and blind review across multiple tasks.
+Install this candidate by version. The default stays on v0.14.4.
+
+### Added
+- Replay a fix on macOS with `stet run --from-commit FIX --request FILE --example FILE`.
+  Use `--no-model-calls` to verify the problem and the original fix before starting agents
+- Save a private offline comparison with `stet render report --root DIR --html FILE`.
+  Open the setup edit, checks and patches together
+- Save a regression check with `stet check --example FILE --save NAME`
+- Preview a local comparison or stream its progress in Python with `stet.compare_local`
+- `stet job ask --root DIR --report ID "QUESTION"` asks a finished local test a
+  question. It quotes the cost first and starts only when you add `--budget`
+- `stet run --base REV` tests a committed change to your agent setup against the
+  setup before it, and prints a Markdown receipt for the pull request.
+  `stet render receipt` prints it again
+- `stet run --next-from REPORT` prepares the same comparison on newer commits,
+  for free
+- `"declined"` in the Ask tests requests that should leave the code unchanged
+
+### Changed
+- `stet job status --text` shows the recommendation, how many tasks were
+  compared, and one cited example with the command that opens it
+- `budget` is optional for local tests, where it is an estimate. Hosted tests
+  still require one and stop at it
+- `question` in the Ask now works for local tests as well as Hosted ones. Local
+  tests need a Claude login or an Anthropic API key for it
+- `stet help ask` explains `"same_control": true`, which also runs the unchanged
+  setup twice so you can tell a real difference from ordinary variation
+- The `stet` agent skill covers testing a setup change in a pull request,
+  checking earlier mistakes, and reading a finished local test
+- `stet-sdk` 0.1.0a2 keeps every excluded task when it prepares a follow-up, and
+  can read selected tasks without loading the whole result
+
 ## [v0.15.0-rc.2] - 2026-12-26
 
 This release candidate adds a new way to test a change to your coding agents.

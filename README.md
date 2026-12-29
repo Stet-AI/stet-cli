@@ -13,7 +13,7 @@ patches, cost and time, task by task.
 
 You ask your coding agent in plain words. It runs Stet and reads the result.
 
-> **v0.15.0-rc.2 is a release candidate.** It adds the `stet run` workflow described
+> **v0.15.0-rc.3 is a release candidate.** It adds the `stet run` workflow described
 > here. The latest stable release is v0.14.4, which has only the earlier
 > `stet eval` workflow; its guides are [below](#guides-for-the-earlier-stet-eval-workflow).
 
@@ -22,7 +22,7 @@ You ask your coding agent in plain words. It runs Stet and reads the result.
 **1. The CLI**, on macOS or Linux (x86_64 and arm64):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0-rc.2
+curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0-rc.3
 ```
 
 It installs to `~/.local/bin`; add that to your `PATH` if `stet --version` is
@@ -41,8 +41,10 @@ npx skills add https://github.com/Stet-AI/stet-cli.git --skill stet --all
 python -m pip install --pre stet-sdk
 ```
 
-A test on your own machine needs Docker running and a signed-in Claude Code or
-Codex, whichever your setups use. The model calls go through that login.
+For a full local evaluation, start Docker and sign in to the agent you use.
+On a Mac you can also replay one fix in a trusted checkout without Docker.
+Ask your agent to verify the example before starting the comparison. This
+quick replay uses a private check. Choose a full evaluation for blind review.
 
 ## Ask
 
@@ -93,7 +95,7 @@ These describe v0.14.4, installed with
 `curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh`
 or, on Windows on amd64, with
 `irm https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.ps1 | iex`.
-The skill above is written for v0.15.0-rc.2.
+The skill above is written for v0.15.0-rc.3.
 
 [Quickstart](BETA_QUICKSTART.md) · [Prompt cookbook](PROMPT_COOKBOOK.md) ·
 [How it works](ONBOARDING.md) · [Troubleshooting](TROUBLESHOOTING.md) ·
