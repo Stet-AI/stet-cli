@@ -6,6 +6,40 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.15.1] - 2026-12-29
+
+Give your agent a question about a rule, skill or model. It can show you
+which recent changes would exercise it, run both setups against the same
+work and return a private report with the patches, tests and blind review.
+
+### Added
+- Run coding agents in isolated copies of historical code on a trusted Mac
+  with `stet run --placement worktree --ask ask.json --root result`.
+  Add `--inspect` for a free preview ([70371d8][70371d8]).
+- Reuse saved answers for matching Git instruction comparisons
+  ([1a090a1][1a090a1]).
+
+### Changed
+- **Breaking:** Local comparisons now use the same evaluation pipeline as
+  Hosted and require Docker for setup and verification. Replace `stet run`
+  flags `--request`, `--from-commit` and `--example` with a comparison Ask.
+  Existing local reports remain readable. Standalone `stet check --example`
+  still works ([70371d8][70371d8]).
+- **Breaking:** Upgrade to `stet-sdk` 0.1.0a4 with this CLI.
+  `stet.compare_local("ask.json", root="result")` previews the comparison.
+  Pass `inspect=False` to run and return the saved board ([70371d8][70371d8]).
+
+### Fixed
+- Use the active Docker context for local builds and overlap independent
+  checks with coding while retaining verification of both answers
+  ([70371d8][70371d8]).
+- Preserve local request files when printing a follow-up trial
+  ([4347096][4347096]).
+
+[70371d8]: https://github.com/Stet-AI/stet/commit/70371d86640363a57eb3e638df2853b4afacbe42
+[1a090a1]: https://github.com/Stet-AI/stet/commit/1a090a11a59395197877b3836132382b598a64c9
+[4347096]: https://github.com/Stet-AI/stet/commit/4347096370f49b26439a192d16797162c6518204
+
 ## [v0.15.0] - 2026-12-29
 
 Test a change to your coding agents on work your team has already merged.

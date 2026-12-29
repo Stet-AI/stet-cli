@@ -11,7 +11,12 @@ today's setup and the changed one on tasks made from your repository's own
 merged work, then shows you what each did: hidden tests, reviews of the
 patches, cost and time, task by task.
 
-You ask your coding agent in plain words. It runs Stet and reads the result.
+Give your coding agent [the Stet skill](https://github.com/Stet-AI/stet-cli/blob/main/skills/stet/SKILL.md)
+and a question in your repository.
+
+> Use Stet to test whether we can shorten AGENTS.md. Show me which
+> recent changes would exercise the rules you want to remove. Ask before
+> starting, then give me the recommendation and the report.
 
 For a private repository, open [Stet Hosted](https://app.stet.sh/) and choose
 **New test**. Where GitHub Actions is available, your agents can run on a
@@ -25,7 +30,7 @@ are separate from the Stet spending cap.
 **1. The CLI**, on macOS or Linux (x86_64 and arm64):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.0
+curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.1
 ```
 
 It installs to `~/.local/bin`; add that to your `PATH` if `stet --version` is
@@ -44,17 +49,17 @@ npx skills add https://github.com/Stet-AI/stet-cli.git --skill stet --all
 python -m pip install --pre stet-sdk
 ```
 
-For a full local evaluation, start Docker and sign in to the agent you use.
-On a Mac you can also replay one fix in a trusted checkout without Docker.
-Ask your agent to verify the example before starting the comparison. This
-quick replay uses a private check. Choose a full evaluation for blind review.
+Local comparisons require Docker and a signed-in coding agent. On a
+trusted Mac, `--placement worktree` runs coding agents in isolated copies
+of historical code. Docker still handles setup and verification. Both local
+and Hosted comparisons use the same task preparation, grading and review.
 
 ## Ask
 
 In the repository you want to test, ask your coding agent, for example:
 
 > Use Stet to test whether the edit I just made to `AGENTS.md` helps. Tell me
-> the likely cost and time, then start.
+> which tasks would exercise the new instructions before starting.
 
 > Use Stet to compare the model we use today with a cheaper one on our own work.
 

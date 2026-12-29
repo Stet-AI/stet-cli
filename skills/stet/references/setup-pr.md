@@ -73,7 +73,10 @@ can still require new answers and reviews.
 In the report's Root, use the same `--base` and `--head` command above.
 Commit a base `trial.json` like this one, replacing the report ID and
 matching the model, harness, effort, other setup options and repeats of
-a control on that report. Omit task counts and `sample`.
+a control on that report. Omit task counts. If the original trial used
+`"sample":{"retained_only":true}`, include it on the base to repeat that
+trial on the report's pinned tasks. Otherwise omit `sample`. A separate
+commit list or cohort cannot narrow the report.
 
 ```json
 {"board_report":"sha256:<report digest>","repeats":1,"setups":[{"model":"gpt-6.2-sol","harness":"codex","effort":"high"}]}
@@ -88,12 +91,24 @@ hook configs stay as on the board unless named with `--setup-path`.
 If the control already had an overlay, select the same files at the base
 to reproduce it exactly.
 
+For a report with a separate baseline retry, include `"same_control":true`
+and `"repeats":1` on the base. If the saved change appended text to a
+missing guide, committing the same bytes as a new regular file can reuse
+that answer when Stet verifies the file was absent on every task. Check
+`stages` for remaining work even when all answers are reusable.
+
 List any source commits that prompted your edit in both `read_from` and
 `held_out_from` on the base. For a grouped source, name the individual
 commit you read. Check that `read_tasks` and `selected_tasks` together
 match the saved task IDs, that the control ID matches, and that
 `answer_reuse` and `work.new_answers` show the work you expect. A free
 preview cannot show whether the edit helped.
+
+To run the local comparison with saved evidence and no model calls,
+replace `--inspect` with `--no-model-calls`. This writes to the Root.
+Read the `frontier` line and report. `NeedsModelCall` names unfinished
+work and exits with code 5. `NoModelCallNeeded` means the comparison
+completed from stored work. Both can return a hold decision.
 
 For fresh work after a report, omit `board_report` and the pinned sample and add
 `--next-from REPORT` to both commands
@@ -110,7 +125,8 @@ harness, effort and attempts. Under each setup’s `overlay.files`, supply the
 full file as `{"path":"AGENTS.md","content":"…"}`, first unchanged and then
 with only that rule removed. For a skill use its actual path. To remove the
 entire file use `overlay.removals` on the second setup. Keep the checkout
-untouched. Save the prediction in `change_from.reason`. If the answer depends
+untouched. For [local coding agents](comparisons.md#from-a-question-to-a-first-comparison),
+keep the same Ask and change only the placement. Save the prediction in `change_from.reason`. If the answer depends
 on a specific behavior, put an observable question in top-level `question`
 and check that the quote includes it.
 
