@@ -6,6 +6,45 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.15.3] - 2026-12-30
+
+### Added
+- Resume a native Codex or Claude Code conversation on a fresh GitHub
+  runner after a long tool call. Session records show which turns resumed,
+  which used a handoff note and how many input tokens the provider reported
+  as cached. Cache reuse varies by provider and run ([3181e65][3181e65]).
+- Read test outcomes and blind review together in Python with
+  `stet.open("board.json").comparison()` in stet-sdk 0.1.0a5 ([acbeba0][acbeba0]).
+- Check a local patch against a public checkout with
+  `stet check --example FILE --repo HTTPS_URL --base FULL_COMMIT --patch FILE --json`
+  ([80034d1][80034d1]).
+
+### Changed
+- Hosted starts GitHub runners when agents need them. Independent agents
+  can share a runner, and Stet can release it while checking a submission
+  or finishing a long tool call. Open **New test** and review the workflow
+  update to use the new CLI ([a25bab1][a25bab1], [b7fb30e][b7fb30e], [cbc687c][cbc687c], [f0499b1][f0499b1]).
+- See blind review alongside test outcomes for each task, including when
+  a review is pending or excluded from the decision ([1884a03][1884a03], [9fc4b58][9fc4b58], [acbeba0][acbeba0]).
+
+### Security
+- For Claude Code or a saved Codex sign-in, restrict the personal GitHub
+  environment to the default branch. A runner saves a separate key in
+  that environment to encrypt the conversation file between runs. Only
+  approve workflows you trust with the environment's secrets
+  ([b409da6][b409da6], [3181e65][3181e65]).
+
+[3181e65]: https://github.com/Stet-AI/stet/commit/3181e65d1c53e2fa6c10675f269db05b9f327899
+[80034d1]: https://github.com/Stet-AI/stet/commit/80034d17db00af2cd6fdd3c0977a2f3c24911a65
+[a25bab1]: https://github.com/Stet-AI/stet/commit/a25bab1cfded89b3996d0ead5fe3140bb8db316a
+[b7fb30e]: https://github.com/Stet-AI/stet/commit/b7fb30eef4a1d6948fb17cdaf120ef87778be410
+[cbc687c]: https://github.com/Stet-AI/stet/commit/cbc687c157281f5dfb898d8b4ad16a82945cfe7f
+[f0499b1]: https://github.com/Stet-AI/stet/commit/f0499b1be2e32b6c5dd678b2c47dd6ab6a35e5b4
+[1884a03]: https://github.com/Stet-AI/stet/commit/1884a035be3771f1b9336a04579dfd7d96d21ab3
+[9fc4b58]: https://github.com/Stet-AI/stet/commit/9fc4b58cb9a81465b3483a2908ddaaf3cc292123
+[acbeba0]: https://github.com/Stet-AI/stet/commit/acbeba0eee95ded5788f044334ef9aad7783ed79
+[b409da6]: https://github.com/Stet-AI/stet/commit/b409da633b25c90e37cb77f18d4c285a6b6f458c
+
 ## [v0.15.2] - 2026-12-30
 
 ### Added
