@@ -223,7 +223,35 @@ passes outside the protected set, with null for missing names in paired runs.
 Check for missing runs and read failure repeats before drawing a conclusion.
 The runner may confirm failures on the base or reference. See `stet help replay`.
 
-Keep a trusted regression test outside the agent's workspace. Use a JSON
+Keep a trusted regression test outside the agent's workspace. While qualification
+is pending or after a task is left out, list the original submissions and retries
+by exact task revision. Use the task ID with the answers you want. This selects
+across all asks in the Root and excludes retests, adopted copies and controls.
+
+```sh
+stet tasks replay --root "$ROOT" --inspect
+stet tasks replay --root "$ROOT" --cross-test "answers=$TASK+public:$PWD/regression.diff" --out "$PWD/regression"
+```
+
+Supply a test-only Git diff. Check exact case names on each submission and
+read the base and reference separately. Even an expected failure on the base
+can give exit 6. These checks do not qualify a task or change grades.
+
+If a later revision has `review_available` true, challenge the patches with
+that refused review's retained command and tests. Keep the receipt local.
+Follow `revises` to the revision with the original answers, checking the request
+and base commit. Use its ID as `TASK` and the review revision as `REVIEW`.
+
+```sh
+stet tasks replay --root "$ROOT" --cross-test "answers@$TASK=$REVIEW+review" --out "$PWD/review"
+```
+
+Include independent controls from inspection with one additional
+`--cross-test "witness:$CONTROL_TASK@$SOURCE=$REVIEW+review"` per selected
+source. Check patch IDs for repeats. See `stet help replay`. If no revision
+has a usable review, record that gap. Keep diagnostic results outside grades.
+
+For a reported comparison using its saved verifier command, use a JSON
 map of test paths to base64 contents. Include the files the task's saved
 command selects. Replay every reported answer for that task, including
 any repeats, in a new output directory.

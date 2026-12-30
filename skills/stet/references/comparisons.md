@@ -10,8 +10,10 @@
   Show wins, losses, ties, gaps, cost and uncertainty. Reversing setup order
   should reverse the measured difference. Decide whether switching is
   worthwhile separately. One passing example cannot establish equivalence.
-- `stet run --ask ask.json --root DIR --inspect` is free. It shows the setup
-  differences, likely cost and time. When present, `task_supply` shows how many
+- `stet run --ask ask.json --root DIR --inspect` is free. Check the setup
+  differences and selected commits. Before tasks qualify, `work.new_answers`
+  can be zero even for a new comparison. Only quote estimates the preview
+  supplies. Label partial estimates. When present, `task_supply` shows how many
   requested places saved tasks already fill. If discovery is needed, building
   tasks can cost money even when none qualify. Use `source_supply.preview`
   to compare dates or paths before spending. A partial search can miss older
@@ -25,6 +27,19 @@
   to the Ask. The file path is relative to the Ask. Stet derives the starting
   checkout from Git and authors the tests and checklist for that request.
   Changing the file requires fresh admission and answers.
+- To compare setups on a new request without a merged answer, use a local
+  Root with `"source_form":"request_at_pin"` and `"tasks":1`. Use the same
+  full SHA for `repo.commit`, the only entry in `sample.commits` and the
+  key in `source_requests`. Both setups work from that checkout. The task
+  author generates the reference patch. It carries no maintainer endorsement.
+- To compare upkeep on two first implementations, keep that local Root and
+  pin. Write a fresh request describing both the earlier behavior to preserve
+  and the extension. The author and independent controls start at the pin.
+  If the original setups each had one attempt, give both new setups the
+  same model, harness and effort. Set each setup's `continues`
+  to the first report ID and `continues_setup` to a different original setup
+  ID from that report's `cell_uses`. Compare both stages' coding costs and
+  replay the earlier checks on the extended implementations.
 - `--hosted https://app.stet.sh` runs on Stet's machines. Use the supplied
   account or budget file privately. A budget covers only the repository
   named in its note. If access is missing, keep the original Ask for review
@@ -62,7 +77,8 @@ examples from confirmed tasks. A preview cannot guarantee qualification.
 Prepare a private Ask with `stet help ask`. Change only the proposed edit
 or model. Use a fresh result directory outside the checkout. For local runs,
 pin the absolute checkout path and full HEAD SHA. For Hosted, use the
-authorized repository URL and revision, then preview with
+authorized repository URL and revision and the approved positive `budget.usd`.
+Use the default judge unless a specific reviewer was requested. Preview with
 `stet run --hosted https://app.stet.sh --ask ask.json --inspect`.
 Keep local request files out of Hosted submissions.
 
@@ -100,12 +116,20 @@ The first run asks before adding the workflow. For protected branches, open
 it merges. The browser flow works for new tests with standard setups.
 
 For ChatGPT, keep the test tab open and approve the one-time code at OpenAI.
-Each new GitHub VM needs a fresh sign-in. For Claude, run `claude setup-token`
-once and add the result directly to the personal GitHub environment named on
-the page. Restrict it to the default branch and require your approval. Use
-only repositories whose workflow maintainers you trust. Never send the token
-to Stet or put it in a file. Approve only deployments you started. GitHub
-runner minutes and subscription charges are separate from the Stet cap.
+Choose **Remember and run** to keep a dedicated sign-in in your private
+GitHub environment. This needs the Stet App’s Environments permission
+and a deployment policy allowing only the default branch. Use **Just this
+once** for a disposable login. Only save a sign-in if you trust everyone
+who can change the workflows. GitHub can expose a secret to any workflow
+approved for that environment. To disconnect or change accounts, delete
+`STET_CODEX_SESSION_<GitHub user ID>` under **Settings → Environments**
+after active runs finish. Sign in again if the session expires.
+
+For Claude, run `claude setup-token` once and add the result directly to
+the personal GitHub environment named on the page. Restrict it to the
+default branch and require your approval. Never send the token to Stet or
+put it in a file. Approve only deployments you started. GitHub runner
+minutes and subscription charges are separate from the Stet cap.
 
 To start from the CLI, choose where the provider CLI runs.
 
@@ -279,6 +303,16 @@ Check `source_supply.eligible_commits`, excluded tasks, changed files,
 attempts per setup and estimated cost. The saved overlays apply on top of the new commit's
 instructions and skills. Wait if there is no new work. When authorized, run
 `stet run --ask next.json --root DIR`.
+
+To test an idea on a pinned selection, add `--ask saved.json` to the
+`--next-from REPORT --idea REF` command. List the original and proposed
+setups in order. You can add another unchanged setup measured in the source
+report as setup 3. With `"same_control":true` and `"repeats":1`, check
+for attempts 2, 1, 1 and `direct_change_vs_retry_review_requested: true`
+in the preview. The retry costs extra and stays outside the ranking.
+Read the **Unchanged retry** section of `stet render report` for the direct
+review of setup 2 against the retry. Setup 3 gets a comparison with setup 1.
+Do not infer a preference between setups 2 and 3 from those reviews.
 
 ## When the person needs to start the test
 

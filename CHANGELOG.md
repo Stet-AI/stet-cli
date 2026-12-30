@@ -6,6 +6,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.15.2] - 2026-12-30
+
+### Added
+- In Hosted, start a test on a trusted private repository and choose
+  **Remember and run**. Approve ChatGPT once to reuse that sign-in on
+  fresh GitHub runners. Existing users can review the workflow update
+  before it runs. **Just this once** keeps a disposable login ([663fca6][663fca6]).
+- Compare setups on a new request at a pinned checkout with a generated
+  reference and independent checks ([7c39102][7c39102]).
+
+### Fixed
+- Keep independent checks tied to the revision they reviewed and include
+  both complete patches in subscription comparisons when the reviewer
+  has room ([a47317f][a47317f], [c73b4a8][c73b4a8]).
+
+### Security
+- Saved Codex sign-ins require the GitHub App’s Environments permission.
+  The runner encrypts changes for GitHub before sending them. Anyone who
+  can change trusted workflows could use a saved sign-in. Remove its secret
+  in **Settings → Environments** to disconnect ([663fca6][663fca6]).
+
+[663fca6]: https://github.com/Stet-AI/stet/commit/663fca6c843329d82033f9af17070bbaeaf37d5b
+[7c39102]: https://github.com/Stet-AI/stet/commit/7c3910221a72b8ae3fe2f7729141a6ebeab2cec2
+[a47317f]: https://github.com/Stet-AI/stet/commit/a47317fec8d0ef4a113e1cf5c49741ee066060a9
+[c73b4a8]: https://github.com/Stet-AI/stet/commit/c73b4a8790173e9594f6377d65796bdea89bc10e
+
 ## [v0.15.1] - 2026-12-29
 
 Give your agent a question about a rule, skill or model. It can show you
