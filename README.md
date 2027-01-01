@@ -56,6 +56,11 @@ and Hosted comparisons use the same task preparation, grading and review.
 
 ## Ask
 
+For a local comparison using your ChatGPT subscription, follow
+[Run a local comparison with Codex](skills/stet/SKILL.md#run-a-local-comparison-with-codex) in the skill.
+It covers the free preview, hard spending limit, starting the run and
+resuming with the same Ask and Root.
+
 In the repository you want to test, ask your coding agent, for example:
 
 > Use Stet to test whether the edit I just made to `AGENTS.md` helps. Tell me

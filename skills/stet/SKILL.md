@@ -3,9 +3,31 @@ name: stet
 description: Compare agents, models, instructions or skills on repo tasks. Read reports or save checks.
 ---
 
-Start with saved results. For new work, show the change and prediction. Preview 10+ historical tasks. Ask once before spending unless authorized.
+Start with saved results. For new work, show the change and prediction. Preview a task scope that fits the approved spend. Ask once before spending unless authorized.
 
 For a general summary give the decision, one concrete example and what changed in any follow-up. Distinguish better habits from better results. Do not print raw SDK dictionaries or every finding.
+
+## Run a local comparison with Codex
+
+Start Docker. Run `codex login` if needed and check `codex login status` for “Logged in using ChatGPT”.
+
+From the repository, run `stet help ask` and `stet models`. Save the comparison as `ask.json`. Set `repo.url` to the absolute checkout path, `repo.commit` to the full commit, `goal` to the comparison question, and `tasks` to the number of historical tasks. Give both setups `"harness":"codex"` and choose their `model` IDs from `stet models`. Use `"judge":"codex"` to review on the same login. Omit `question`, which requires separate billing. Use the approved dollar amount in `"budget":{"usd":20,"hard_limit":true}` to enforce a ceiling. Without `hard_limit`, the amount is an estimate.
+
+Choose a local directory for `ROOT` and keep it with the Ask. Use `--grader-billing=` to keep grading on the subscription route.
+
+```sh
+stet run --ask ask.json --root ROOT --grader-billing= --inspect
+```
+
+The preview is free. Show the setups, task scope, reviewers, available estimate and hard limit. After approval, repeat the command without `--inspect`. Keep the terminal open, or use a terminal session that can stay running if the coding agent exits.
+
+Use the ID from `report REPORT` to open the last report. `progress saved REPORT` gives an interim report while work continues. Check the run's exit status for work the report could not finish.
+
+```sh
+stet render report --root ROOT --report REPORT --html report.html
+```
+
+After an interruption, repeat the original command with `--inspect` to find `saved_report`, see which answers will be reused, and check the remaining budget. Then repeat it without `--inspect` using the same Ask and Root. The hard limit includes outstanding reservations, even after an abrupt exit if usage was never recorded. Read the saved report if the remaining budget blocks more checks. Raise `budget.usd` only with approval.
 
 ## Which model should get a new ticket?
 
@@ -54,8 +76,6 @@ To see what a code review was worth on finished work, reopen the author that wro
 In one, the message is the full review, ending "Fix what you agree with, using the smallest change, and say why you reject the rest." In the other, it is "Look over your patch again. Fix anything you find, using the smallest change." The second shows what another look does without a review. Copy the report's full `repo` pin, set `tasks` to the number of tasks, and name their `source` commits in `sample` as `{"commits":["<source>"],"retained_only":true}`. Every task gets the same message, so use one task when the review is about one patch. Stet doesn't write the review. The report also leaves out what the review cost, so add that yourself. Preview it, and check that only the two reopened answers are new. This reviews each reopened answer against the original. To get the two reviewed against each other, put one reopened setup first and the other second in a separate Ask. One patch shows what happened there, not whether reviews pay off in general.
 
 After a local report, you can offer to build tasks while the reader decides what to try next. From the updated repository checkout, take the Ask that `stet run --next-from REPORT --root DIR` prints and remove its `setups`, so the tasks come from work merged since the report. If it finds no new commits, write an Ask with the report's `repo`, a `tasks` count and the report's Ask ID in `held_out_from` instead. Show the reader the `likely_cost` from `--inspect`, and start it on the same Root only if they agree. Stet writes and checks the tasks without comparing setups. For the reader's next idea, put `setups` in the Ask you built from and keep the rest, and the test starts on the tasks that are ready. If they ask before the build finishes, stop it, run their test, then run the build again to continue.
-
-For local runs, `budget.usd` is an estimate by default. If the customer requires a ceiling, use `"budget":{"usd":175,"hard_limit":true}` with their approved amount. Run `--inspect` to check the remaining amount. Limited runs in the same Root share the total, including reservations for requests with no price. Omit `question` and use relay graders (`--grader-billing=`). Continue with the same Ask and Root, raising `usd` only with approval.
 
 Run `stet run --hosted https://app.stet.sh --ask ask.json --inspect` with a positive draft `budget.usd`. Report the actual setup change, task scope and count, named patch reviewers, likely cost and cap. If the preview leaves the patch reviewer unclear, surface that before asking for approval.
 

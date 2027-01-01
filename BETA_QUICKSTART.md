@@ -1,5 +1,8 @@
 # Beta quickstart
 
+This guide covers `stet eval`. For a local Codex comparison using `stet run`, see
+[Run a local comparison with Codex](skills/stet/SKILL.md#run-a-local-comparison-with-codex).
+
 This guide is the first-session path for our customer. The goal is not to
 learn every Stet command, instead you will learn how to use your agent to drive Stet to receive actionable outcomes
 

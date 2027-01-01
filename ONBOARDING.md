@@ -1,5 +1,8 @@
 # How Stet works
 
+This guide covers `stet eval`. For a local Codex comparison using `stet run`, see
+[Run a local comparison with Codex](skills/stet/SKILL.md#run-a-local-comparison-with-codex).
+
 This is a short explainer for humans. Stet is designed to be operated by a
 coding agent on your behalf, but it helps to understand what your agent is doing
 when it runs Stet.

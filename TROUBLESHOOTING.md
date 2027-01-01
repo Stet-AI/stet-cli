@@ -1,5 +1,8 @@
 # Troubleshooting
 
+This guide covers `stet eval`. For a local Codex comparison using `stet run`, see
+[Run a local comparison with Codex](skills/stet/SKILL.md#run-a-local-comparison-with-codex).
+
 Start here when setup or a Stet run blocks. The goal is to identify whether the
 problem is local setup, auth, Docker/Harbor, model-provider access, task replay,
 or incomplete evidence.
