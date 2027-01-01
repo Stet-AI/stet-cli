@@ -30,6 +30,14 @@ Repeat the original command with `--inspect` and read `saved_report`. Use the sa
 
 See `stet help run` for `--next-from`. Exclude sources used to design a change from its fresh test.
 
+## Test work that builds on itself
+
+To see how a setup copes with its own earlier code, run related changes as a chain. Each step is one Ask in the same directory, so read a step before paying for the next.
+
+1. List the commits oldest first: `"sample": {"commits": ["SHA1>SHA2>SHA3"], "step": 1}`. For work with no commit yet, use `source_form: "request_at_pin"` with `source_requests`.
+2. When a step finishes, raise `step` and set `continues` on each setup to that report's ID. Add a setup without `continues` to compare with a start from the project's code.
+3. Inspect before each step. A failed answer still carries forward. A setup with no saved answer, or a step whose tests were not accepted, stops the chain there.
+
 ## When the person needs to start the test
 
 Share the inspected Ask privately. A Hosted draft is editable and can lose the pin or exclusions. Keep private text out of URLs.

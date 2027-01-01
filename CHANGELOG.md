@@ -6,6 +6,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [v0.15.4] - 2027-01-01
+
+### Added
+- Try a suggested change against your saved local tasks. Run
+  `stet run --next-from REPORT --idea REF --saved-tasks --root DIR > first.json`
+  and preview it with `stet run --root DIR --ask first.json --inspect`.
+  Omit `--saved-tasks` to draft a trial on newer work ([93f693f][93f693f]).
+- Open a shared public demo link with `stet.open(url).overview()` in
+  stet-sdk 0.1.0a6 to read the recommendation and its evidence without
+  signing in ([83d0497][83d0497]).
+- Ask your agent how to take a ticket to a draft PR or compare a saved
+  Codex author's second attempt with a revision after review. The Stet
+  skill explains both workflows ([1999e9e][1999e9e], [cb5b5b8][cb5b5b8]).
+
+### Changed
+- Local Codex runs can use your existing `codex login` session. If you
+  need to sign in, Stet tells you before starting Docker ([4095c34][4095c34]).
+
+### Fixed
+- Local runs with a hard spending limit wait for pending requests to
+  settle before treating reserved funds as spent ([2bef704][2bef704]).
+
+[93f693f]: https://github.com/Stet-AI/stet/commit/93f693f082cc881e4f8e82aed0def03066b5a080
+[83d0497]: https://github.com/Stet-AI/stet/commit/83d0497a136f331bff04f7cd6e93c7d90f630b91
+[1999e9e]: https://github.com/Stet-AI/stet/commit/1999e9ead4c7cc5ae5bd3a2ba0a4774de0c8e150
+[cb5b5b8]: https://github.com/Stet-AI/stet/commit/cb5b5b8cdcbccf481287b82d61dd0d0cee456ddf
+[4095c34]: https://github.com/Stet-AI/stet/commit/4095c347538cd5ab9fb1616383b1169234f03ccb
+[2bef704]: https://github.com/Stet-AI/stet/commit/2bef704c23bd81380610d3a4982ede02e910d56e
+
 ## [v0.15.3] - 2026-12-30
 
 ### Added

@@ -30,7 +30,7 @@ are separate from the Stet spending cap.
 **1. The CLI**, on macOS or Linux (x86_64 and arm64):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.3
+curl -fsSL https://raw.githubusercontent.com/Stet-AI/stet-cli/main/install.sh | sh -s -- --version v0.15.4
 ```
 
 It installs to `~/.local/bin`; add that to your `PATH` if `stet --version` is
